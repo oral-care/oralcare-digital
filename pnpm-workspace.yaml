@@ -29,3 +29,9 @@ overrides:
   # @vercel/functions > @vercel/oidc > @vercel/cli-config pins zod 4.1, which has
   # GHSA-mrhx-c7xc-m3w5; the app itself uses 4.6.7.
   "@vercel/cli-config>zod": "^4.6.7"
+  # @vercel/functions > @vercel/oidc > @vercel/cli-exec pins execa 5.1.1, which
+  # resolved cross-spawn 7.0.6 with GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh and
+  # GHSA-w3gc-668g-rf8f.
+  cross-spawn@<7.1.1: "^7.1.1"
+  # ws is an optional peer of @vercel/functions; 8.22.0 has GHSA-37g9-w4hg-h9qr.
+  ws@<8.23.0: "^8.23.0"
