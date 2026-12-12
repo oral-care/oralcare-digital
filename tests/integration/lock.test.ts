@@ -67,6 +67,20 @@ describe("acquireLock", () => {
     if (retry.acquired)
       expect(await finishRun(collector, retry.runId, { status: "succeeded", ...meter })).toBe(true);
   });
+
+  it("keeps the delay within its column for a point long ago or far ahead", async () => {
+    const cases = [
+      { point: new Date(Date.UTC(2020, 0, 1, 5)), delayMs: 2_147_483_647 },
+      { point: new Date(Date.UTC(2099, 0, 1, 5)), delayMs: 0 },
+    ];
+    for (const { point, delayMs } of cases) {
+      const run = await acquireLock(collector, { ...base, job: "lock-delay-test", point, isRetry: false });
+      if (!run.acquired) throw new Error("expected the lock");
+      const saved = await owner.query("SELECT delay_ms FROM core.job_run WHERE id = $1", [run.runId]);
+      expect(saved.rows).toEqual([{ delay_ms: delayMs }]);
+      await finishRun(collector, run.runId, { status: "succeeded", ...meter });
+    }
+  });
 });
 
 describe("skipIfSchemaMismatch", () => {
