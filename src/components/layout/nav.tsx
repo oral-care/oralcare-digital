@@ -22,8 +22,8 @@ function activeHref(pathname: string, hrefs: string[]): string | undefined {
     .sort((a, b) => b.length - a.length)[0];
 }
 
-/** An Availability page, which has the period filter. */
-const hasPeriod = (href: string) => /\/availability(\/|$)/.test(href);
+/** A page with the period filter: Availability, Booking statistics and NPS. */
+const hasPeriod = (href: string) => /\/(availability|booking-statistics|nps)(\/|$)/.test(href);
 
 // The menu's groups (plan 4.3): only the views the user has. Coming soon
 // modules are links too, but greyer until they are built. Between the

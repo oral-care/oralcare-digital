@@ -225,7 +225,10 @@ test("Patient vs Muntra groups the clinics, with the day the difference started"
 test("the menu keeps the period but not the clinics", async ({ browser }) => {
   const page = await signedInPage(browser, "viewer");
   await page.goto("/se/availability?c=1&p=7");
-  await page.getByRole("link", { name: "Clinics", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Availability" })
+    .getByRole("link", { name: "Clinics", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/se\/availability\/clinics\?p=7$/);
 });
 

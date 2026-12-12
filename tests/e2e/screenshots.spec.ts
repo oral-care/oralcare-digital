@@ -33,7 +33,7 @@ test("the frame, Users, the form and the dialog", async ({ browser }) => {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Market" }).click();
   await page.screenshot(shot("7-market-switcher"));
-  await page.goto("/se/nps");
+  await page.goto("/se/funnel");
   await page.screenshot(shot("8-coming-soon"));
   await page.goto("/dk/availability");
   await page.screenshot(shot("9-no-data"));
@@ -64,4 +64,22 @@ test("the Availability pages and a filter menu", async ({ browser }) => {
   await page.screenshot(shot("15-clinic"));
   await page.goto("/se/availability/patient-vs-muntra");
   await page.screenshot(shot("16-patient-vs-muntra"));
+});
+
+test("the Booking statistics and NPS pages", async ({ browser }) => {
+  const page = await signedInPage(browser, "admin");
+  const pages = [
+    ["17-online-bookings", "/se/booking-statistics"],
+    ["18-bookings-clinics", "/se/booking-statistics/clinics"],
+    ["19-bookings-clinic", "/se/booking-statistics/clinics/1"],
+    ["20-failed-bookings", "/se/booking-statistics/failed"],
+    ["21-nps", "/se/nps"],
+    ["22-nps-clinics", "/se/nps/clinics"],
+    ["23-nps-clinic", "/se/nps/clinics/1"],
+  ] as const;
+  for (const [name, path] of pages) {
+    await page.goto(path);
+    await expect(page.locator("h1")).toBeVisible();
+    await page.screenshot(shot(name));
+  }
 });

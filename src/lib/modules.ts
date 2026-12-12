@@ -13,7 +13,8 @@ export type IconName =
   | "Funnel"
   | "Target"
   | "Activity"
-  | "Users";
+  | "Users"
+  | "TriangleAlert";
 
 export type MenuItem = { name: string; icon: IconName; path: string };
 
@@ -23,7 +24,7 @@ export type Module = {
   icon: IconName;
   /** The view's start page, after /{market}. */
   path: string;
-  group: "availability" | "coming-soon";
+  group: "availability" | "booking-statistics" | "nps" | "coming-soon";
   /** The menu's links. A Coming soon module has one, its own page. */
   pages: MenuItem[];
 };
@@ -41,10 +42,31 @@ export const MODULES: readonly Module[] = [
       { name: "Patient vs Muntra", icon: "GitCompare", path: "availability/patient-vs-muntra" },
     ],
   },
+  {
+    key: "booking-statistics",
+    name: "Booking statistics",
+    icon: "ChartColumn",
+    path: "booking-statistics",
+    group: "booking-statistics",
+    pages: [
+      { name: "Online bookings", icon: "ChartColumn", path: "booking-statistics" },
+      { name: "Clinics", icon: "Hospital", path: "booking-statistics/clinics" },
+      { name: "Failed bookings", icon: "TriangleAlert", path: "booking-statistics/failed" },
+    ],
+  },
+  {
+    key: "nps",
+    name: "NPS",
+    icon: "Smile",
+    path: "nps",
+    group: "nps",
+    pages: [
+      { name: "NPS", icon: "Smile", path: "nps" },
+      { name: "Clinics", icon: "Hospital", path: "nps/clinics" },
+    ],
+  },
   ...(
     [
-      ["booking-statistics", "Booking statistics", "ChartColumn"],
-      ["nps", "NPS", "Smile"],
       ["funnel", "Funnel", "Funnel"],
       ["tracking-framework", "Tracking Framework", "Target"],
       ["monitoring", "Monitoring", "Activity"],

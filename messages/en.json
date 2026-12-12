@@ -209,7 +209,9 @@
     "groups": {
       "availability": "Availability",
       "comingSoon": "Coming soon",
-      "admin": "Admin"
+      "admin": "Admin",
+      "bookingStatistics": "Booking statistics",
+      "nps": "NPS"
     },
     "dataUpdatedToday": "Data updated today at {time}",
     "dataUpdatedOn": "Data updated {date} at {time}",
@@ -508,5 +510,432 @@
   "chart": {
     "label": "Free slots over time",
     "noValue": "n/a"
+  },
+  "bookings": {
+    "notConnected": {
+      "title": "Not connected yet",
+      "text": "The pages show figures when the app can read the booking log for oralcare.se."
+    },
+    "readFailed": {
+      "title": "The booking log could not be read",
+      "text": "Try again in a while."
+    },
+    "noData": {
+      "title": "No data for {market} yet",
+      "text": "{brand} is added when its booking log is connected."
+    },
+    "download": "Download Excel",
+    "pages": {
+      "overview": "Online bookings",
+      "clinics": "Clinics",
+      "failed": "Failed bookings"
+    },
+    "lead": {
+      "overview": "Bookings patients make, reschedule and cancel on oralcare.se.",
+      "clinics": "Every clinic's online bookings, with its own page.",
+      "failed": "New bookings, reschedules and cancellations on oralcare.se that Muntra said no to.",
+      "clinic": "{region} region. Online bookings on oralcare.se."
+    },
+    "period": {
+      "compared": "{from} to {to}. Compared with {prevFrom} to {prevTo}.",
+      "noBefore": "{from} to {to}. The booking log starts on {first}, so there is nothing before to compare with."
+    },
+    "delta": {
+      "up": "{change}% from {before}",
+      "down": "{change}% from {before}",
+      "same": "Same as the period before",
+      "new": "New this period",
+      "upCount": "{change} from {before}",
+      "downCount": "{change} from {before}",
+      "noChange": "No change"
+    },
+    "cards": {
+      "created": {
+        "label": "New bookings",
+        "unit": "bookings",
+        "note": "Made online and confirmed by Muntra."
+      },
+      "rescheduled": {
+        "label": "Rescheduled",
+        "unit": "bookings",
+        "note": "Rescheduled online, also bookings made by phone."
+      },
+      "cancelled": {
+        "label": "Cancelled",
+        "unit": "bookings",
+        "note": "Cancelled online, also bookings made by phone."
+      },
+      "failed": {
+        "label": "Failed bookings",
+        "unit": "attempts",
+        "note": "New bookings Muntra said no to, at {clinics, plural, one {# clinic} other {# clinics}}.",
+        "none": "No new booking failed.",
+        "link": "See every failure"
+      },
+      "per100": {
+        "label": "Online per 100 visits",
+        "unit": "new bookings",
+        "note": "{created} new online bookings and {visits} visits in Muntra in the period."
+      },
+      "clinics": {
+        "label": "Clinics",
+        "unit": "of {total} clinics",
+        "note": "With at least one new online booking."
+      },
+      "outside": {
+        "label": "Outside office hours",
+        "unit": "of new bookings",
+        "note": "Made before 08, after 17 or at weekends."
+      },
+      "newPatients": {
+        "label": "New patients",
+        "unit": "of new bookings",
+        "note": "Google Analytics, {from} to {to}, fetched manually on {fetched}.",
+        "none": "Not fetched from Google Analytics yet."
+      }
+    },
+    "summary": {
+      "title": "Summary",
+      "made": "From {from} to {to}, patients made {created} new bookings online at {clinics, plural, one {# clinic} other {# clinics}}{change}.",
+      "more": ", {change}% more than in the period before",
+      "fewer": ", {change}% fewer than in the period before",
+      "same": ", as many as in the period before",
+      "top": "The clinic with the most is {clinic}, with {count}.",
+      "changed": "Patients also rescheduled {rescheduled} and cancelled {cancelled} bookings online.",
+      "failed": "{count} new bookings failed because Muntra said no, most at {clinics}."
+    },
+    "online": {
+      "title": "Online bookings and visits",
+      "sub": "{period}. Visits are all visits in Muntra.",
+      "inDevelopment": "comparing visits booked online with visits booked by phone or at the clinic.",
+      "inDevelopmentLabel": "In development:",
+      "per100": "New online bookings per 100 visits",
+      "perVisits": "per 100 visits",
+      "counts": "{created} new online bookings and {visits} visits in Muntra in the same period.",
+      "most": "Most per 100 visits: {clinics}.",
+      "everyClinic": "Every clinic",
+      "perWeek": "New online bookings per 100 visits, per week",
+      "perWeekSub": "Weeks that are not whole are lighter.",
+      "weekTip": "Week from {week}: {created} online bookings, {visits} visits"
+    },
+    "chart": {
+      "title": "Bookings over time",
+      "sub": "Since {first}. The chosen period is shaded.",
+      "day": "Per day",
+      "week": "Per week",
+      "weekFrom": "Week from {day}",
+      "created": "New",
+      "rescheduled": "Rescheduled",
+      "cancelled": "Cancelled",
+      "failed": "Failed"
+    },
+    "events": {
+      "all": "All",
+      "created": "New bookings",
+      "rescheduled": "Rescheduled",
+      "cancelled": "Cancelled"
+    },
+    "treatments": {
+      "title": "By treatment",
+      "sub": "{period}.",
+      "typesSub": "{period}. Each clinic's own booking types in Muntra, added up by name.",
+      "treatments": "Treatments",
+      "types": "Muntra booking types",
+      "countedAs": "Counted as {group}",
+      "showAll": "Show all {count} booking types",
+      "showTop": "Show the 12 largest",
+      "none": "No bookings in this period."
+    },
+    "heat": {
+      "title": "When patients book, reschedule and cancel",
+      "sub": "Per weekday and hour, {period}.",
+      "tip": "{event}, {day} {from} to {to}: {count}",
+      "summary": "Most: {day} {from} to {to}. {outside}% before 08, after 17 or at weekends. {total} in all.",
+      "none": "Nothing in this period.",
+      "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+      "longDays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    },
+    "ga": {
+      "fetched": "Fetched manually on {fetched}, for {from} to {to}.",
+      "auto": "Google Analytics figures are fetched by hand for now. Automatic fetching comes with Oral Care Database, planned for Q1 2027.",
+      "patientsTitle": "New or existing patients",
+      "patientsSub": "New bookings in Google Analytics, {from} to {to}.",
+      "patients": "Patients",
+      "new": "New",
+      "existing": "Existing",
+      "bookedFrom": "Booked from",
+      "site": "oralcare.se",
+      "myPages": "My pages",
+      "channelsTitle": "Where new bookings come from",
+      "channelsSub": "Channel of the visit, Google Analytics, {from} to {to}.",
+      "none": "Not fetched from Google Analytics yet."
+    },
+    "table": {
+      "clinic": "Clinic",
+      "region": "Region",
+      "created": "New bookings",
+      "per100": "Per 100 visits",
+      "rescheduled": "Rescheduled",
+      "cancelled": "Cancelled",
+      "failed": "Failed",
+      "tips": {
+        "created": "New bookings made online and confirmed by Muntra in the period, with the change from the period before.",
+        "per100": "New online bookings per 100 of the clinic's visits in Muntra in the period.",
+        "rescheduled": "Bookings rescheduled online in the period.",
+        "cancelled": "Bookings cancelled online in the period.",
+        "failed": "New bookings Muntra said no to in the period."
+      },
+      "visits": "{visits} visits",
+      "tries": "of {count} tries",
+      "notOnline": "Not online"
+    },
+    "clinic": {
+      "back": "Clinics",
+      "compared": "Compared",
+      "comparedSub": "The clinic's figures for each period.",
+      "before": "Period before",
+      "since": "Since {first}",
+      "rows": {
+        "created": "New bookings",
+        "rescheduled": "Rescheduled",
+        "cancelled": "Cancelled",
+        "createFailed": "Failed new bookings",
+        "rescheduleFailed": "Failed reschedules",
+        "cancelFailed": "Failed cancellations",
+        "per100": "New online bookings per 100 visits"
+      },
+      "failedNote": "Muntra said no to {share}% of the tries."
+    },
+    "failed": {
+      "cards": {
+        "create": {
+          "label": "Failed new bookings",
+          "note": "At {clinics, plural, one {# clinic} other {# clinics}}. Latest {day} at {time}.",
+          "none": "None in this period."
+        },
+        "reschedule": {
+          "label": "Failed reschedules",
+          "note": "At {clinics, plural, one {# clinic} other {# clinics}}. Latest {day} at {time}.",
+          "none": "None in this period."
+        },
+        "cancel": {
+          "label": "Failed cancellations",
+          "note": "At {clinics, plural, one {# clinic} other {# clinics}}. Latest {day} at {time}.",
+          "none": "No cancellation has failed in this period."
+        },
+        "clinics": {
+          "label": "Clinics",
+          "unit": "of {total} clinics",
+          "note": "Most: {clinics}.",
+          "none": "No failures in this period."
+        }
+      },
+      "unit": "attempts",
+      "inDevelopment": "which treatment a failed booking was for. It is not logged yet, so the column says \"Not logged\".",
+      "perDay": "Per day",
+      "perDaySub": "{from} to {to}.",
+      "list": "Every failure",
+      "listSub": "{count, plural, one {# failure} other {# failures}}, newest first.",
+      "kinds": {
+        "all": "All",
+        "create": "New bookings",
+        "reschedule": "Reschedules",
+        "cancel": "Cancellations"
+      },
+      "kind": {
+        "create": "New booking",
+        "reschedule": "Reschedule",
+        "cancel": "Cancellation"
+      },
+      "columns": {
+        "date": "Date",
+        "time": "Time",
+        "clinic": "Clinic",
+        "kind": "Kind",
+        "treatment": "Treatment",
+        "reason": "Reason"
+      },
+      "notLogged": "Not logged",
+      "reason422": "Muntra said no (422)",
+      "noCode": "No code",
+      "more": "Show {count} more",
+      "none": "No failures in this period."
+    }
+  },
+  "nps": {
+    "notConnected": {
+      "title": "Not connected yet",
+      "text": "The pages show figures when the app can read the booking log for oralcare.se."
+    },
+    "readFailed": {
+      "title": "The booking log could not be read",
+      "text": "Try again in a while."
+    },
+    "noData": {
+      "title": "No data for {market} yet",
+      "text": "{brand} is added when its booking log is connected."
+    },
+    "download": "Download Excel",
+    "pages": {
+      "overview": "NPS",
+      "clinics": "Clinics"
+    },
+    "lead": {
+      "overview": "How patients rate their visit, from the SMS they get after it.",
+      "clinics": "Every clinic's NPS, with its own page.",
+      "clinic": "{region} region. NPS from the SMS after the visit."
+    },
+    "period": {
+      "compared": "Visits {from} to {to}. Compared with {prevFrom} to {prevTo}.",
+      "noBefore": "Visits {from} to {to}. The answers start on {first}, so there is nothing before to compare with."
+    },
+    "hero": {
+      "label": "Average score, all clinics",
+      "labelRegion": "Average score",
+      "outOf": "out of 10",
+      "note": "Average score. Patients answer from 0 to 10, {count} answers.",
+      "few": "Average score. Patients answer from 0 to 10, and few have answered, so it can swing a lot.",
+      "promoters": "9 to 10",
+      "passives": "7 to 8",
+      "detractors": "0 to 6",
+      "npsExplained": "Net Promoter Score: the share who gave 9 or 10 ({promoters}%) minus the share who gave 0 to 6 ({detractors}%). It goes from -100 to 100.",
+      "none": "No answers in this period.",
+      "avgUp": "{change} from {before}",
+      "avgDown": "{change} from {before}",
+      "pointsUp": "{change, plural, one {# point} other {# points}} from {before}",
+      "pointsDown": "{change, plural, one {# point} other {# points}} from {before}",
+      "same": "Same as the period before"
+    },
+    "cards": {
+      "answers": {
+        "label": "Answers",
+        "unit": "scores",
+        "note": "Patients who answered with a score from 0 to 10."
+      },
+      "rate": {
+        "label": "Response rate",
+        "unit": "answered",
+        "note": "{responded} of the {sent} patients who got the SMS answered it.",
+        "change": "{change, plural, one {# point} other {# points}} from {before}%"
+      },
+      "asked": {
+        "label": "Asked",
+        "unit": "of visits",
+        "note": "{sent} of {visits} visits got the SMS.",
+        "link": "Why not everyone"
+      },
+      "detractors": {
+        "label": "Detractors",
+        "unit": "scored 0 to 6",
+        "note": "{followups} got a follow-up SMS and {feedback} wrote back.",
+        "none": "No detractors in this period.",
+        "link": "Clinics with detractors"
+      }
+    },
+    "trend": {
+      "title": "NPS over time",
+      "sub": "Per week of the visit. The line is NPS, the bars are answers, and the chosen period is shaded.",
+      "weekFrom": "Week from {day}",
+      "nps": "NPS",
+      "answers": "Answers",
+      "axis": "NPS axis from {from}"
+    },
+    "scores": {
+      "title": "The scores",
+      "sub": "{period}. {count} answers.",
+      "tip": "{score}: {count} answers, {share}%"
+    },
+    "funnel": {
+      "title": "From visit to answer",
+      "sub": "{period}.",
+      "visits": "Visits",
+      "sent": "Got the SMS",
+      "responded": "Answered",
+      "scored": "Gave a score",
+      "ofVisits": "of visits",
+      "ofSms": "of SMS",
+      "ofAnswers": "of answers",
+      "notAsked": "Not asked",
+      "askedRecently": "Asked recently",
+      "noPhone": "No mobile number",
+      "otherRule": "Other rule",
+      "failed": "Could not send"
+    },
+    "look": {
+      "title": "Where to look",
+      "sub": "{period}. Clinics with at least {few} answers.",
+      "lowest": "Lowest NPS",
+      "highest": "Highest NPS",
+      "detractors": "Most detractors",
+      "avg": "avg {average}",
+      "none": "No clinic has enough answers.",
+      "noDetractors": "No detractors."
+    },
+    "treatments": {
+      "title": "By treatment",
+      "sub": "{period}. Sorted by number of answers.",
+      "typesSub": "{period}. Each clinic's own booking types in Muntra, added up by name.",
+      "answers": "{count} answers",
+      "avg": "avg {average}"
+    },
+    "when": {
+      "title": "When the visit was",
+      "sub": "NPS per weekday and hour of the visit, {period}.",
+      "caption": "The line is the NPS for all these visits, {base}. A dot to the left is lower, an orange dot more than 2 points lower. The numbers are NPS and answers.",
+      "weekday": "Weekday",
+      "hour": "Hour",
+      "hourLabel": "{from} to {to}"
+    },
+    "speed": {
+      "title": "How fast patients answer",
+      "sub": "Time from the SMS to the answer, since {first}.",
+      "median": "median",
+      "minutes": "{minutes} min",
+      "withinHour": "{share}% answer within an hour.",
+      "buckets": {
+        "0-5": "0 to 5 min",
+        "5-30": "5 to 30 min",
+        "30-60": "30 to 60 min",
+        "60-180": "1 to 3 h",
+        "180-1440": "3 to 24 h",
+        "1440+": "More than 24 h"
+      }
+    },
+    "table": {
+      "clinic": "Clinic",
+      "average": "Average",
+      "nps": "NPS",
+      "answers": "Answers",
+      "rate": "Response rate",
+      "scores": "Scores",
+      "detractors": "Detractors",
+      "few": "Few answers",
+      "noData": "No data",
+      "tips": {
+        "average": "The average score from 0 to 10 in the period.",
+        "nps": "Share of 9 and 10 minus share of 0 to 6, from -100 to 100, with the change from the period before.",
+        "answers": "Patients who answered with a score.",
+        "rate": "Patients who answered, of those who got the SMS.",
+        "detractors": "Patients who scored 0 to 6."
+      }
+    },
+    "clinic": {
+      "back": "Clinics",
+      "compared": "Compared",
+      "comparedSub": "The clinic's figures for each period, and the whole market.",
+      "before": "Period before",
+      "since": "Since {first}",
+      "market": "All clinics, the period",
+      "rows": {
+        "average": "Average score",
+        "nps": "NPS",
+        "answers": "Answers",
+        "rate": "Response rate",
+        "promoters": "9 to 10",
+        "passives": "7 to 8",
+        "detractors": "0 to 6",
+        "visits": "Visits"
+      }
+    }
   }
 }

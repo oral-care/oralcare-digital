@@ -8,6 +8,7 @@ import { Client } from "pg";
 
 import { runMigrations } from "../../scripts/migrate";
 import { seedAvailability } from "../support/availability-seed";
+import { seedBookingLog } from "../support/booking-log-seed";
 import { PEOPLE } from "./people";
 
 // The end-to-end tests' server (plan 15.3): a fresh Postgres with the roles,
@@ -61,7 +62,34 @@ async function main(): Promise<void> {
   // Made-up measurements for the pages, ending at the last two even Swedish hours,
   // so the frame has a time and no banner.
   await seedAvailability(owner);
+  // GA4 fetched by hand, as scripts/sql/ga-bookings.sql saves it (plan 6.7).
+  await owner.query(`INSERT INTO core.config_version (key, value, note) VALUES ('ga_bookings', $1, 'e2e')`, [
+    JSON.stringify({
+      from: "2026-09-14",
+      to: "2026-12-11",
+      fetched: "2026-12-12",
+      patients: { new: 20, existing: 80 },
+      origin: { site: 60, myPages: 40 },
+      channels: [
+        { name: "Direct", count: 50 },
+        { name: "Organic Search", count: 30 },
+        { name: "Paid Search", count: 20 },
+      ],
+    }),
+  ]);
   await owner.end();
+
+  // A made-up booking log and visit list for Booking statistics and NPS, read
+  // with a role that may only read (plan 6.7).
+  await postgres.createDatabase("booking_log");
+  const source = new Client({
+    connectionString: `postgresql://postgres:postgres@localhost:${DB_PORT}/booking_log`,
+  });
+  await source.connect();
+  await seedBookingLog(source);
+  await source.query("CREATE ROLE booking_reader LOGIN PASSWORD 'e2e-reader'");
+  await source.query("GRANT SELECT ON event_log, nps_request TO booking_reader");
+  await source.end();
 
   const app = spawn("pnpm", ["exec", "next", "start", "-p", String(PORT)], {
     stdio: "inherit",
@@ -72,6 +100,7 @@ async function main(): Promise<void> {
       APP_URL: `http://localhost:${PORT}`,
       DATABASE_URL_APP: url("oc_app", "e2e-oc_app"),
       DATABASE_URL_COLLECTOR: url("oc_collector", "e2e-oc_collector"),
+      DATABASE_URL_BOOKING_LOG: `postgresql://booking_reader:e2e-reader@localhost:${DB_PORT}/booking_log`,
       CRON_SECRET: "0".repeat(64),
       BETTER_AUTH_SECRET: "test".repeat(10),
     },

@@ -61,7 +61,13 @@ const eslintConfig = defineConfig([
   {
     // The jobs and the pure code run in tsx and Vitest, where "server-only" throws.
     files: ["src/jobs/**/*.ts", "src/lib/**/*.ts"],
-    ignores: ["src/lib/db/app.ts", "src/lib/auth/**", "src/lib/users/**", "src/lib/*/data/**"],
+    ignores: [
+      "src/lib/db/app.ts",
+      "src/lib/db/booking-log.ts",
+      "src/lib/auth/**",
+      "src/lib/users/**",
+      "src/lib/*/data/**",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",

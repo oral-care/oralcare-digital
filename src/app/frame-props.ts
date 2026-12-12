@@ -41,6 +41,18 @@ export async function frameProps(viewer: Viewer, market?: MarketCode): Promise<F
       items: availability.pages.map((p) => ({ href: href(p.path), label: p.name, icon: p.icon })),
     });
   }
+  for (const [group, label] of [
+    ["booking-statistics", t("groups.bookingStatistics")],
+    ["nps", t("groups.nps")],
+  ] as const) {
+    const built = MODULES.find((m) => m.group === group && canOpenView(viewer, m.key));
+    if (built) {
+      groups.push({
+        label,
+        items: built.pages.map((p) => ({ href: href(p.path), label: p.name, icon: p.icon })),
+      });
+    }
+  }
   const soon = MODULES.filter((m) => m.group === "coming-soon" && canOpenView(viewer, m.key));
   if (soon.length > 0) {
     groups.push({
