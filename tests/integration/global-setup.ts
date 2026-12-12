@@ -2,7 +2,6 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import EmbeddedPostgres from "embedded-postgres";
 import { Client } from "pg";
 import type { TestProject } from "vitest/node";
 
@@ -23,6 +22,7 @@ declare module "vitest" {
 }
 
 export default async function setup(project: TestProject) {
+  const EmbeddedPostgres = await loadEmbeddedPostgres();
   const dataDir = await mkdtemp(path.join(tmpdir(), "oralcare-digital-pg-"));
   const postgres = new EmbeddedPostgres({
     databaseDir: dataDir,
@@ -59,4 +59,23 @@ export default async function setup(project: TestProject) {
     await postgres.stop();
     await rm(dataDir, { recursive: true, force: true });
   };
+}
+
+// embedded-postgres adds exit hooks to the process when it loads, and at a
+// normal end they set the wrong exit code. On beforeExit the hook ends the
+// process with 0, which hid the 1 vitest sets when a test fails, so a failing
+// run looked green in CI. On exit the hook fails with an error, which gives 1
+// even when every test passes. The teardown above stops Postgres, so the hooks
+// on those two events are removed. The hooks on Ctrl-C and other signals stay.
+async function loadEmbeddedPostgres() {
+  const beforeExit = new Set(process.listeners("beforeExit"));
+  const exit = new Set(process.listeners("exit"));
+  const { default: EmbeddedPostgres } = await import("embedded-postgres");
+  for (const listener of process.listeners("beforeExit")) {
+    if (!beforeExit.has(listener)) process.removeListener("beforeExit", listener);
+  }
+  for (const listener of process.listeners("exit")) {
+    if (!exit.has(listener)) process.removeListener("exit", listener);
+  }
+  return EmbeddedPostgres;
 }

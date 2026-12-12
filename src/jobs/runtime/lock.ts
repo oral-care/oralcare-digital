@@ -71,6 +71,9 @@ export async function acquireLock(client: Client, request: LockRequest): Promise
     return { acquired: false, reason: "already-succeeded" };
   }
 
+  // delay_ms is kept within its integer column, 0 to 2147483647 (about 24.8
+  // days), so a point long ago or far ahead, as in a local run or the tests,
+  // still gets its lock instead of an out-of-range error.
   try {
     const inserted = await client.query<{ id: string; attempt: number }>(
       `INSERT INTO core.job_run
@@ -79,7 +82,7 @@ export async function acquireLock(client: Client, request: LockRequest): Promise
               (SELECT count(*) + 1 FROM core.job_run
                 WHERE job = $1 AND coalesce(country_id, 0) = coalesce($2::smallint, 0) AND schedule_point = $3),
               $4, 'running', now() + make_interval(secs => $5),
-              greatest(0, (extract(epoch FROM now() - $3::timestamptz) * 1000)::integer), $6, $7
+              least(greatest(extract(epoch FROM now() - $3::timestamptz) * 1000, 0), 2147483647)::integer, $6, $7
        RETURNING id, attempt`,
       [job, countryId, point, request.isRetry, LEASE_SECONDS, request.codeVersion, request.schemaVersion],
     );
