@@ -7,6 +7,7 @@ import {
   Hospital,
   Smile,
   Target,
+  TriangleAlert,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -24,5 +25,6 @@ export const MODULE_ICONS: Record<IconName, LucideIcon> = {
   Hospital,
   Smile,
   Target,
+  TriangleAlert,
   Users,
 };

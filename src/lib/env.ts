@@ -36,6 +36,9 @@ export const appEnvSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
   // Sign-in codes and invitations. Without it no e-mail goes out.
   RESEND_API_KEY: z.string().startsWith("re_").min(20).optional(),
+  // The read role to oralcare.se's database, for Booking statistics and NPS (plan 6.7).
+  // Until it is set, those pages say "Not connected yet".
+  DATABASE_URL_BOOKING_LOG: databaseUrl.optional(),
 });
 
 export type AppEnv = z.infer<typeof appEnvSchema>;

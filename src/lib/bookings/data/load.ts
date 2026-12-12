@@ -1,0 +1,106 @@
+import "server-only";
+
+import { cache } from "react";
+
+import { canOpenMarket, canOpenView } from "@/lib/auth/permissions";
+import { gaSchema, type GaBookings } from "@/lib/bookings/ga";
+import { getViewer } from "@/lib/auth/session";
+import { appPool } from "@/lib/db/app";
+import { bookingLogPool, readBookingLog } from "@/lib/db/booking-log";
+import type { ViewKey } from "@/lib/db/schema/auth";
+import { marketByCode, type MarketCode } from "@/lib/markets";
+import { zonedDay } from "@/lib/time";
+
+import { readBookings, readNps, type BookingSource, type NpsSource } from "./source";
+
+// What Booking statistics and NPS need (plan 4.15, 4.16 and 6.7): the market's
+// clinics with their Muntra id and region, and the counts read from
+// oralcare.se's database. Each function checks the viewer, the market and the
+// view itself, once per request.
+
+export type BookingClinic = { id: number; name: string; region: string; epr: string | null };
+export type Registry = {
+  market: MarketCode;
+  timeZone: string;
+  today: string;
+  clinics: BookingClinic[];
+  regions: { name: string; clinics: number }[];
+};
+
+const byName = (a: string, b: string) => a.localeCompare(b, "sv");
+
+const registry = cache(async (market: MarketCode, view: ViewKey): Promise<Registry | null> => {
+  const viewer = await getViewer();
+  if (!viewer || !canOpenMarket(viewer, market) || !canOpenView(viewer, view)) return null;
+  const info = marketByCode(market);
+  const pool = appPool();
+  const result = await pool.query<{ id: number; name: string; region: string | null; epr: string | null }>(
+    `SELECT c.id, n.name, r.name AS region, e.external_id AS epr
+     FROM core.country k
+     JOIN core.clinic c ON c.country_id = k.id
+     JOIN core.market_source mw ON mw.country_id = k.id
+     JOIN core.source_system sw ON sw.id = mw.source_system_id AND sw.role = 'web'
+     JOIN core.clinic_external_id w ON w.clinic_id = c.id AND w.source_system_id = sw.id AND upper_inf(w.valid_during)
+     JOIN core.clinic_name n ON n.clinic_id = c.id AND upper_inf(n.valid_during)
+     LEFT JOIN core.market_source me ON me.country_id = k.id
+       AND me.source_system_id IN (SELECT id FROM core.source_system WHERE role = 'epr')
+     LEFT JOIN core.clinic_external_id e ON e.clinic_id = c.id AND e.source_system_id = me.source_system_id AND upper_inf(e.valid_during)
+     LEFT JOIN core.clinic_region cr ON cr.clinic_id = c.id AND upper_inf(cr.valid_during)
+     LEFT JOIN core.region r ON r.id = cr.region_id
+     WHERE k.code = $1`,
+    [market],
+  );
+  const clinics = result.rows
+    .map((c) => ({ id: c.id, name: c.name, region: c.region ?? "", epr: c.epr }))
+    .sort((a, b) => byName(a.name, b.name));
+  const counts = new Map<string, number>();
+  for (const c of clinics) counts.set(c.region, (counts.get(c.region) ?? 0) + 1);
+  return {
+    market,
+    timeZone: info.timeZone,
+    today: zonedDay(new Date(), info.timeZone),
+    clinics,
+    regions: [...counts].map(([name, n]) => ({ name, clinics: n })).sort((a, b) => byName(a.name, b.name)),
+  };
+});
+
+export type Loaded<T> =
+  | { kind: "no-access" }
+  | { kind: "not-connected"; registry: Registry }
+  | { kind: "error"; registry: Registry }
+  | { kind: "ok"; registry: Registry; source: T };
+
+async function load<T>(
+  market: MarketCode,
+  view: ViewKey,
+  read: (registry: Registry) => (db: Parameters<Parameters<typeof readBookingLog>[1]>[0]) => Promise<T>,
+): Promise<Loaded<T>> {
+  const reg = await registry(market, view);
+  if (!reg) return { kind: "no-access" };
+  const pool = bookingLogPool();
+  if (!pool) return { kind: "not-connected", registry: reg };
+  try {
+    return { kind: "ok", registry: reg, source: await readBookingLog(pool, read(reg)) };
+  } catch (error) {
+    // Only a code is logged, never the source's message (plan 12).
+    const code = error instanceof Error && "code" in error ? String(error.code) : "unknown";
+    console.error(`booking_log.read_failed ${code}`);
+    return { kind: "error", registry: reg };
+  }
+}
+
+export const bookingData = cache((market: MarketCode): Promise<Loaded<BookingSource>> =>
+  load(market, "booking-statistics", (reg) => (db) => readBookings(db, reg.market, reg.timeZone)),
+);
+
+export const npsData = cache((market: MarketCode): Promise<Loaded<NpsSource>> =>
+  load(market, "nps", (reg) => (db) => readNps(db, reg.market, reg.timeZone)),
+);
+
+export const gaBookings = cache(async (): Promise<GaBookings | null> => {
+  const result = await appPool().query<{ value: unknown }>(
+    "SELECT value FROM core.config_version WHERE key = 'ga_bookings' ORDER BY valid_from DESC LIMIT 1",
+  );
+  const parsed = gaSchema.safeParse(result.rows[0]?.value);
+  return parsed.success ? parsed.data : null;
+});

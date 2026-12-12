@@ -19,8 +19,19 @@ export function Table({ children }: { children: React.ReactNode }) {
 }
 
 /** A header without an explanation, such as the arrow column. */
-export function PlainHeader({ children }: { children?: React.ReactNode }) {
-  return <th className={cn(EYEBROW, "border-b border-border px-5 py-3 text-left")}>{children}</th>;
+/** A header that doesn't sort. Columns of numbers put it on the right, above them. */
+export function PlainHeader({
+  children,
+  numbers = false,
+}: {
+  children?: React.ReactNode;
+  numbers?: boolean;
+}) {
+  return (
+    <th className={cn(EYEBROW, "border-b border-border px-5 py-3", numbers ? "text-right" : "text-left")}>
+      {children}
+    </th>
+  );
 }
 
 /**

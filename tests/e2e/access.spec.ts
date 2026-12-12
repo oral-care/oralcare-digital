@@ -9,31 +9,32 @@ test("the menu shows only the viewer's views, and other links go to the start pa
   const page = await signedInPage(browser, "viewer");
   await page.goto("/se/availability");
   for (const name of ["What patients see", "Clinics", "Patient vs Muntra", "NPS"]) {
-    await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name, exact: true }).first()).toBeVisible();
   }
+  await expect(page.getByRole("link", { name: "Online bookings", exact: true })).toHaveCount(0);
   for (const name of ["Funnel", "Users", "Tracking Framework"]) {
     await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
   }
-  for (const path of ["/se/funnel", "/se/admin/users", "/no/availability", "/dk"]) {
+  for (const path of ["/se/funnel", "/se/booking-statistics", "/se/admin/users", "/no/availability", "/dk"]) {
     await page.goto(path);
     await expect(page, path).toHaveURL(/\/se\/availability$/);
   }
 });
 
 test("a Coming soon module shows its name and that it is being built", async ({ browser }) => {
-  const page = await signedInPage(browser, "viewer");
-  await page.goto("/se/nps");
+  const page = await signedInPage(browser, "admin");
+  await page.goto("/se/funnel");
   await expect(page.getByText("Coming soon", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("NPS is being built.")).toBeVisible();
-  await expect(page).toHaveTitle("NPS · Oral Care Digital");
+  await expect(page.getByText("Funnel is being built.")).toBeVisible();
+  await expect(page).toHaveTitle("Funnel · Oral Care Digital");
 });
 
 test("an address outside the group reaches all the views it was given", async ({ browser }) => {
   const page = await signedInPage(browser, "agency");
   await page.goto("/");
   await expect(page).toHaveURL(/\/se\/availability$/);
-  for (const name of ["Clinics", "NPS", "Tracking Framework"]) {
-    await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+  for (const name of ["Clinics", "NPS", "Online bookings", "Failed bookings", "Tracking Framework"]) {
+    await expect(page.getByRole("link", { name, exact: true }).first()).toBeVisible();
   }
   await page.goto("/se/tracking-framework");
   await expect(page).toHaveURL(/\/se\/tracking-framework$/);

@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
+import { ChangeText, type Change } from "@/components/bookings/parts";
 import { EYEBROW } from "@/components/layout/eyebrow";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,7 @@ export function StatCard({
   value,
   unit,
   note,
+  change = null,
   link,
   attention = false,
 }: {
@@ -19,6 +21,8 @@ export function StatCard({
   value: string;
   unit: string;
   note: string;
+  /** The change from the period before, over the note (Booking statistics and NPS). */
+  change?: Change;
   link?: { href: string; text: string };
   attention?: boolean;
 }) {
@@ -33,6 +37,7 @@ export function StatCard({
       <span className="mt-3 text-stat tabular-nums">
         {value} <small className="text-paragraph-regular font-medium text-muted-foreground">{unit}</small>
       </span>
+      {change ? <ChangeText change={change} className="mt-1.5" /> : null}
       <span className="mt-1.5 text-paragraph-xs text-muted-foreground">{note}</span>
       {link ? (
         <span className="mt-auto inline-flex items-center gap-1 pt-3 text-paragraph-xs font-medium">

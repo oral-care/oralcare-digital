@@ -1,0 +1,83 @@
+import { expect, test } from "@playwright/test";
+
+import { signedInPage } from "./helpers";
+
+// Booking statistics and NPS (plan 4.15-4.17 and 15.3) against the made-up
+// booking log in tests/support/booking-log-seed.ts: every day Oral Care Alfa
+// gets 3 new bookings, 1 reschedule and 1 cancellation, Beta 1 new booking and
+// Gamma 2 failed ones. Each day's 8 answers are 10, 10, 9, 8, 3, 10, 10 and 9.
+
+test("Online bookings shows the period's cards, summary, treatments and Google Analytics", async ({
+  browser,
+}) => {
+  const page = await signedInPage(browser, "admin");
+  await page.goto("/se/booking-statistics");
+  await expect(page.getByRole("heading", { name: "Online bookings", level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle("Online bookings · Oral Care Digital");
+  // The last 30 days: 30 x 4 new bookings, 30 reschedules, 30 cancellations and 30 x 2 failures.
+  await expect(page.getByText(/^120\s*bookings$/)).toBeVisible();
+  await expect(page.getByText(/^60\s*attempts$/)).toBeVisible();
+  await expect(page.getByText("In development:")).toBeVisible();
+  await expect(page.getByText("Basundersökning").first()).toBeVisible();
+  await page.getByRole("button", { name: "Muntra booking types" }).click();
+  await expect(page.getByText("Counted as Basundersökning").first()).toBeVisible();
+  await expect(page.getByText("Fetched manually on 12 Dec, for 14 Sep to 11 Dec.")).toBeVisible();
+  await expect(page.getByText(/^20%\s*of new bookings$/)).toBeVisible();
+  for (const name of ["Online bookings", "Clinics", "Failed bookings", "NPS"]) {
+    await expect(page.getByRole("link", { name, exact: true }).first()).toBeVisible();
+  }
+});
+
+test("the period picker and the clinics table follow the address", async ({ browser }) => {
+  const page = await signedInPage(browser, "admin");
+  await page.goto("/se/booking-statistics/clinics?p=7");
+  await expect(page.getByText("Last 7 days").first()).toBeVisible();
+  const alfa = page.getByRole("row", { name: /Oral Care Alfa/ });
+  await expect(alfa).toContainText("21");
+  await expect(page.getByRole("row", { name: /Oral Care Gamma/ })).toContainText("Not online");
+  await alfa.click();
+  await expect(page.getByRole("heading", { name: "Oral Care Alfa", level: 1 })).toBeVisible();
+  await expect(page.getByText("Failed reschedules")).toBeVisible();
+});
+
+test("Failed bookings lists every attempt with Muntra's reason and no treatment", async ({ browser }) => {
+  const page = await signedInPage(browser, "admin");
+  await page.goto("/se/booking-statistics/failed");
+  await expect(page.getByRole("heading", { name: "Failed bookings", level: 1 })).toBeVisible();
+  await expect(page.getByText("No cancellation has failed in this period.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Muntra said no (422)" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Not logged" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Reschedules", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "Reschedule", exact: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("button", { name: "Show 11 more" }).click();
+  await expect(page.getByRole("cell", { name: "Muntra said no (422)" })).toHaveCount(61);
+});
+
+test("NPS shows the average score first and explains NPS", async ({ browser }) => {
+  const page = await signedInPage(browser, "admin");
+  await page.goto("/se/nps");
+  await expect(page.getByRole("heading", { name: "NPS", level: 1 })).toBeVisible();
+  // (10 + 10 + 9 + 8 + 3 + 10 + 10 + 9) / 8 = 8.6. 6 of 8 gave 9 or 10 and 1 of 8 gave 0 to 6: 75 - 12.5 = NPS 63.
+  await expect(page.getByText("8.6", { exact: true })).toBeVisible();
+  await expect(page.getByText("out of 10")).toBeVisible();
+  await expect(page.getByText(/It goes from -100 to 100/)).toBeVisible();
+  await expect(page.getByText("63", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Oral Care Beta Norr 100 avg 9\.7/ }).first()).toBeVisible();
+  await page.goto("/se/nps/clinics");
+  await expect(page.getByRole("row", { name: /Oral Care Alfa/ })).toContainText("8.0");
+});
+
+test("Download Excel gives an Excel file made just now", async ({ browser }) => {
+  const page = await signedInPage(browser, "admin");
+  for (const path of ["/se/booking-statistics/export?p=7", "/se/nps/export"]) {
+    const response = await page.request.get(path);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["content-type"]).toContain("spreadsheetml");
+    expect(response.headers()["content-disposition"]).toMatch(
+      /attachment; filename="Oral Care .+ SE \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.xlsx"/,
+    );
+    const body = await response.body();
+    expect(body.subarray(0, 2).toString()).toBe("PK");
+  }
+});
