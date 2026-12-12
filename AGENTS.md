@@ -14,7 +14,8 @@ complete specification is `docs/plan.md`. Read it before changing anything.
 - External GitHub Actions are pinned to a full commit SHA.
 - No local styling: every value comes from the design tokens in `src/styles/` (plan 4.14). `scripts/check-design.mjs` stops colour codes, Tailwind arbitrary values, `style` props and extra CSS files.
 - Icons only from `lucide-react`, imported by name (plan 4.13).
-- Only data fetched from oralcare.se and Muntra is shown. No guessed causes.
+- Only data fetched from oralcare.se (its pages, slot function and booking log), Muntra and Google Analytics (GA4) for oralcare.se is shown. No guessed causes. GA4 figures are shown as shares, never as counts, since GA4 only sees visitors who accepted cookies.
+- Pages, files and e-mails never name the agency that runs oralcare.se. Data is credited to oralcare.se, Muntra or Google Analytics.
 - Never log or store raw source responses, review texts, names, contact details, caregiver ids or source error messages. Logs and alerts carry codes.
 - Migrations follow expand and contract (plan 10.5). Dropping or renaming only in a `*-contract.sql` migration in a later release.
 
