@@ -58,6 +58,11 @@ const hourRow = z.object({
   rescheduled: count,
   cancelled: count,
 });
+const labelRow = z.object({
+  type_id: z.string().max(80).nullable(),
+  label: z.string().max(120).nullable(),
+  visits: count,
+});
 const failureRow = z.object({
   day,
   time: z.string().regex(/^\d{2}:\d{2}$/),
@@ -80,34 +85,19 @@ export async function readBookings(
   timeZone: string,
 ): Promise<BookingSource> {
   const params = [timeZone, market];
-  const [days, types, hours, failures, visits] = await Promise.all([
+  // Three reads at once, each going through its table a single time: the
+  // events grouped three ways, the failed attempts, and the visit list for
+  // the visits and the names of the booking types.
+  const [events, failures, visitList] = await Promise.all([
     query(
-      `SELECT ${DAY("occurred_at")} AS day, clinic_epr_id AS clinic,
+      `SELECT GROUPING(type_id, hour) AS g, day, clinic, type_id, hour,
          ${SUCCESS("create")} AS created, ${SUCCESS("reschedule")} AS rescheduled, ${SUCCESS("cancel")} AS cancelled,
          ${FAILURE("create")} AS create_failed, ${FAILURE("reschedule")} AS reschedule_failed, ${FAILURE("cancel")} AS cancel_failed
-       FROM event_log WHERE ${BOOKING} AND country = $2 AND clinic_epr_id IS NOT NULL GROUP BY 1, 2`,
-      params,
-    ),
-    query(
-      `WITH labels AS (
-         SELECT type_id, mode() WITHIN GROUP (ORDER BY type_label) AS label
-         FROM nps_request WHERE type_id IS NOT NULL AND country = $2 GROUP BY 1)
-       SELECT ${DAY("e.occurred_at")} AS day, e.clinic_epr_id AS clinic, e.data->>'booking_type_id' AS type_id, l.label,
-         count(*) FILTER (WHERE e.event_type = 'booking.create') AS created,
-         count(*) FILTER (WHERE e.event_type = 'booking.reschedule') AS rescheduled,
-         count(*) FILTER (WHERE e.event_type = 'booking.cancel') AS cancelled
-       FROM event_log e LEFT JOIN labels l ON l.type_id = e.data->>'booking_type_id'
-       WHERE e.${BOOKING} AND e.outcome = 'success' AND e.country = $2 AND e.clinic_epr_id IS NOT NULL
-       GROUP BY 1, 2, 3, 4`,
-      params,
-    ),
-    query(
-      `SELECT ${DAY("occurred_at")} AS day, clinic_epr_id AS clinic, ${HOUR("occurred_at")} AS hour,
-         count(*) FILTER (WHERE event_type = 'booking.create') AS created,
-         count(*) FILTER (WHERE event_type = 'booking.reschedule') AS rescheduled,
-         count(*) FILTER (WHERE event_type = 'booking.cancel') AS cancelled
-       FROM event_log WHERE ${BOOKING} AND outcome = 'success' AND country = $2 AND clinic_epr_id IS NOT NULL
-       GROUP BY 1, 2, 3`,
+       FROM (SELECT ${DAY("occurred_at")} AS day, clinic_epr_id AS clinic, data->>'booking_type_id' AS type_id,
+                    ${HOUR("occurred_at")} AS hour, event_type, outcome
+             FROM event_log WHERE ${BOOKING} AND country = $2 AND clinic_epr_id IS NOT NULL) e
+       GROUP BY GROUPING SETS ((day, clinic), (day, clinic, type_id), (day, clinic, hour))
+       HAVING GROUPING(type_id, hour) = 3 OR count(*) FILTER (WHERE outcome = 'success') > 0`,
       params,
     ),
     query(
@@ -118,11 +108,32 @@ export async function readBookings(
       params,
     ),
     query(
-      `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, count(*) AS visits
-       FROM nps_request WHERE country = $2 GROUP BY 1, 2`,
+      `SELECT GROUPING(type_id, label) AS g, day, clinic, type_id, label, count(*) AS visits
+       FROM (SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, type_id, type_label AS label
+             FROM nps_request WHERE country = $2) v
+       GROUP BY GROUPING SETS ((day, clinic), (type_id, label))`,
       params,
     ),
   ]);
+  const grouping = (r: Record<string, unknown>) => z.coerce.number().int().parse(r.g);
+  const days = events.filter((r) => grouping(r) === 3);
+  const hours = events.filter((r) => grouping(r) === 2);
+  // A booking type's name is the one the visit list uses most for it.
+  const labels = new Map<string, { label: string; count: number }>();
+  for (const r of visitList.filter((v) => grouping(v) === 0)) {
+    const x = labelRow.parse(r);
+    if (x.type_id === null || x.label === null) continue;
+    const best = labels.get(x.type_id);
+    if (!best || x.visits > best.count || (x.visits === best.count && x.label < best.label))
+      labels.set(x.type_id, { label: x.label, count: x.visits });
+  }
+  const types = events
+    .filter((r) => grouping(r) === 1)
+    .map((r) => ({
+      ...r,
+      label: typeof r.type_id === "string" ? (labels.get(r.type_id)?.label ?? null) : null,
+    }));
+  const visits = visitList.filter((r) => grouping(r) === 3);
   return {
     days: days.map((r) => {
       const x = bookingDayRow.parse(r);
@@ -212,68 +223,80 @@ export type NpsSource = {
   speed: { buckets: { key: string; count: number }[]; median: number | null };
 };
 
+// How fast patients answer, by minutes from the SMS to the answer (plan 4.16).
+const SPEED: readonly [number, string][] = [
+  [5, "0-5"],
+  [30, "5-30"],
+  [60, "30-60"],
+  [180, "60-180"],
+  [1440, "180-1440"],
+];
+const SPEED_LAST = "1440+";
+
+// GROUPING(label, hour, score, minutes) for each way the visits are grouped.
+const BY = { day: 15, label: 7, hour: 11, score: 13, minutes: 14 } as const;
+
 export async function readNps(query: BookingLogQuery, market: string, timeZone: string): Promise<NpsSource> {
-  const params = [timeZone, market];
-  const [days, scores, types, hours, buckets, median] = await Promise.all([
-    query(
-      `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, ${NPS_COUNTS}
-       FROM nps_request WHERE country = $2 GROUP BY 1, 2`,
-      params,
-    ),
-    query(
-      `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, score, count(*) AS count
-       FROM nps_request WHERE country = $2 AND score IS NOT NULL GROUP BY 1, 2, 3`,
-      params,
-    ),
-    query(
-      `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, type_label AS label, ${NPS_COUNTS}
-       FROM nps_request WHERE country = $2 GROUP BY 1, 2, 3 HAVING count(score) > 0`,
-      params,
-    ),
-    query(
-      `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, ${HOUR("start_at")} AS hour, ${NPS_COUNTS}
-       FROM nps_request WHERE country = $2 GROUP BY 1, 2, 3 HAVING count(score) > 0`,
-      params,
-    ),
-    query(
-      `SELECT CASE WHEN m < 5 THEN '0-5' WHEN m < 30 THEN '5-30' WHEN m < 60 THEN '30-60'
-                   WHEN m < 180 THEN '60-180' WHEN m < 1440 THEN '180-1440' ELSE '1440+' END AS key,
-              count(*) AS count, min(m) AS lo
-       FROM (SELECT extract(epoch FROM (response_at - sent_at)) / 60 AS m FROM nps_request
-             WHERE country = $2 AND response_at IS NOT NULL AND sent_at IS NOT NULL AND $1::text IS NOT NULL) x
-       GROUP BY 1 ORDER BY min(m)`,
-      params,
-    ),
-    query(
-      `SELECT round(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM (response_at - sent_at)) / 60))::int AS median
-       FROM nps_request WHERE country = $2 AND response_at IS NOT NULL AND sent_at IS NOT NULL AND $1::text IS NOT NULL`,
-      params,
-    ),
-  ]);
+  // One pass over the visit list for every grouping: the table is wide, so
+  // going through it once instead of once per grouping is what keeps the
+  // pages fast (plan 6.7).
+  const rows = await query(
+    `SELECT GROUPING(label, hour, score, minutes) AS g, day, clinic, label, hour, score, minutes, ${NPS_COUNTS}
+     FROM (SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, type_label AS label, ${HOUR("start_at")} AS hour,
+                  score, status, message_id, error_code, followup_kind, feedback_at,
+                  CASE WHEN response_at IS NOT NULL AND sent_at IS NOT NULL
+                       THEN floor(extract(epoch FROM (response_at - sent_at)) / 60)::int END AS minutes
+           FROM nps_request WHERE country = $2) v
+     GROUP BY GROUPING SETS ((day, clinic), (day, clinic, label), (day, clinic, hour), (day, clinic, score), (minutes))
+     HAVING NOT (GROUPING(label, hour, score, minutes) IN (${BY.label}, ${BY.hour}) AND count(score) = 0)
+        AND NOT (GROUPING(label, hour, score, minutes) = ${BY.score} AND score IS NULL)
+        AND NOT (GROUPING(label, hour, score, minutes) = ${BY.minutes} AND minutes IS NULL)`,
+    [timeZone, market],
+  );
+  const by = (g: number) => rows.filter((r) => z.coerce.number().int().parse(r.g) === g);
+
+  const minutes = by(BY.minutes)
+    .map((r) => ({ m: z.coerce.number().int().parse(r.minutes), n: count.parse(r.visits) }))
+    .sort((a, b) => a.m - b.m);
+  const buckets = new Map<string, number>();
+  for (const { m, n } of minutes) {
+    const key = SPEED.find(([limit]) => m < limit)?.[1] ?? SPEED_LAST;
+    buckets.set(key, (buckets.get(key) ?? 0) + n);
+  }
+
   return {
-    days: days.map((r) => ({ ...where.parse(r), ...npsCounts.parse(r) })),
-    scores: scores.map((r) => ({
+    days: by(BY.day).map((r) => ({ ...where.parse(r), ...npsCounts.parse(r) })),
+    scores: by(BY.score).map((r) => ({
       ...where.parse(r),
       score: z.coerce.number().int().min(0).max(10).parse(r.score),
-      count: count.parse(r.count),
+      count: count.parse(r.visits),
     })),
-    types: types.map((r) => ({
+    types: by(BY.label).map((r) => ({
       ...where.parse(r),
       label: z.string().max(120).nullable().parse(r.label),
       ...npsCounts.parse(r),
     })),
-    hours: hours.map((r) => ({
+    hours: by(BY.hour).map((r) => ({
       ...where.parse(r),
       hour: z.coerce.number().int().min(0).max(23).parse(r.hour),
       ...npsCounts.parse(r),
     })),
-    speed: {
-      buckets: buckets.map((r) => ({ key: z.string().parse(r.key), count: count.parse(r.count) })),
-      median: z.coerce
-        .number()
-        .int()
-        .nullable()
-        .parse(median[0]?.median ?? null),
-    },
+    speed: { buckets: [...buckets].map(([key, n]) => ({ key, count: n })), median: median(minutes) },
   };
+}
+
+/** The middle of the minutes, as percentile_cont(0.5) gives it, rounded. */
+function median(sorted: { m: number; n: number }[]): number | null {
+  const total = sorted.reduce((sum, x) => sum + x.n, 0);
+  if (total === 0) return null;
+  const at = (i: number) => {
+    let seen = 0;
+    for (const x of sorted) {
+      seen += x.n;
+      if (i < seen) return x.m;
+    }
+    return sorted.at(-1)!.m;
+  };
+  const middle = (total - 1) / 2;
+  return Math.round((at(Math.floor(middle)) + at(Math.ceil(middle))) / 2);
 }

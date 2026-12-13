@@ -8,7 +8,6 @@ import { BookingHeat } from "@/components/bookings/heat";
 import { GaPanels, WeekShareChart } from "@/components/bookings/panels";
 import { InfoLine } from "@/components/bookings/parts";
 import { BookingTreatments } from "@/components/bookings/treatments";
-import { WhileLoading } from "@/components/layout/while-loading";
 import type { SearchParams } from "@/lib/availability/filters";
 import { gaBookings } from "@/lib/bookings/data/load";
 import {
@@ -44,11 +43,7 @@ export default async function OnlineBookings({
   searchParams: Promise<SearchParams>;
 }) {
   const { market } = await requireView((await params).market, "booking-statistics");
-  return (
-    <WhileLoading>
-      <Content market={market} searchParams={searchParams} />
-    </WhileLoading>
-  );
+  return <Content market={market} searchParams={searchParams} />;
 }
 
 async function Content({
@@ -105,6 +100,8 @@ async function Content({
         })()
       : "";
   const sub = await periodSub("bookings", range, prev, page.first);
+  // Bold figures in the summary, as in Month ahead (plan 4.15).
+  const b = (chunks: React.ReactNode) => <strong className="font-semibold">{chunks}</strong>;
   const failedJoined = failing.slice(0, 3).map(([id, c]) => `${name(id)} (${fmt(c.createFailed)})`);
 
   return (
@@ -187,7 +184,8 @@ async function Content({
       <Section title={t("summary.title")} sub={page.periodLabel}>
         <div className="rounded-xl border border-border bg-card px-6 py-5 text-summary">
           <p className="max-w-195">
-            {t("summary.made", {
+            {t.rich("summary.made", {
+              b,
               from: shortDate(range.from),
               to: shortDate(range.to),
               created: fmt(now.created),
@@ -195,13 +193,21 @@ async function Content({
               change: summaryChange,
             })}{" "}
             {top && top[1].created
-              ? t("summary.top", { clinic: name(top[0]), count: fmt(top[1].created) })
+              ? t.rich("summary.top", { b, clinic: name(top[0]), count: fmt(top[1].created) })
               : null}{" "}
-            {t("summary.changed", { rescheduled: fmt(now.rescheduled), cancelled: fmt(now.cancelled) })}
+            {t.rich("summary.changed", {
+              b,
+              rescheduled: fmt(now.rescheduled),
+              cancelled: fmt(now.cancelled),
+            })}
           </p>
           {now.createFailed ? (
             <p className="mt-3 max-w-195">
-              {t("summary.failed", { count: fmt(now.createFailed), clinics: failedJoined.join(", ") })}
+              {t.rich("summary.failed", {
+                b,
+                count: fmt(now.createFailed),
+                clinics: failedJoined.join(", "),
+              })}
             </p>
           ) : null}
         </div>

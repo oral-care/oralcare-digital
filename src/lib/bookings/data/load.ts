@@ -1,5 +1,6 @@
 import "server-only";
 
+import { waitUntil } from "@vercel/functions";
 import { cache } from "react";
 
 import { canOpenMarket, canOpenView } from "@/lib/auth/permissions";
@@ -17,9 +18,10 @@ import { readBookings, readNps, type BookingSource, type NpsSource } from "./sou
 // What Booking statistics and NPS need (plan 4.15, 4.16 and 6.7): the market's
 // clinics with their Muntra id and region, and the counts read from
 // oralcare.se's database. Each function checks the viewer, the market and the
-// view itself, once per request. The counts are kept in memory for five minutes
-// per market, so moving between pages, filters and periods doesn't read them
-// again (plan 6.7).
+// view itself, once per request. The counts are kept in memory per market
+// (plan 6.7): for five minutes as they are, and up to an hour as the answer
+// while they are read again in the background, so moving between pages,
+// filters and periods seldom waits for oralcare.se's database.
 
 export type BookingClinic = { id: number; name: string; region: string; epr: string | null };
 export type Registry = {
@@ -73,7 +75,7 @@ export type Loaded<T> =
   | { kind: "error"; registry: Registry }
   | { kind: "ok"; registry: Registry; source: T };
 
-const remember = memory(5 * 60_000);
+const remember = memory(5 * 60_000, 60 * 60_000, waitUntil);
 
 async function load<T>(
   market: MarketCode,
