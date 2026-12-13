@@ -93,17 +93,31 @@ export const SUB_VIEWS: readonly { key: ViewKey; parent: ViewKey; name: string }
   { key: "nps-comments", parent: "nps", name: "Comments" },
 ];
 
-/** Every view in the order of the ticks in Users. */
-export const VIEW_CHOICES: readonly { key: ViewKey; name: string; parent?: ViewKey }[] = MODULES.flatMap(
-  (m) => [{ key: m.key, name: m.name }, ...SUB_VIEWS.filter((v) => v.parent === m.key)],
-);
-
 /**
- * Clinic overview (plan 4.18): no view of its own, but every clinic from the
- * views it draws on, for anyone with at least one of them.
+ * Clinic overview (plan 4.18): its own tick, and every clinic from the views
+ * it draws on that the viewer has.
  */
 export const OVERVIEW_PAGE: MenuItem = { name: "Clinic overview", icon: "LayoutDashboard", path: "overview" };
 export const OVERVIEW_VIEWS: readonly ViewKey[] = ["availability", "booking-statistics", "nps"];
+
+/**
+ * Views that only work with another (plan 3.3): at least one of these must be
+ * ticked as well. Comments needs NPS, Clinic overview one of its views.
+ */
+export const VIEW_NEEDS: Partial<Record<ViewKey, readonly ViewKey[]>> = {
+  overview: OVERVIEW_VIEWS,
+  ...Object.fromEntries(SUB_VIEWS.map((v) => [v.key, [v.parent]])),
+};
+
+export type ViewChoice = { key: ViewKey; name: string; parent?: ViewKey; needs?: readonly ViewKey[] };
+
+/** Every view in the order of the ticks in Users: Clinic overview first, as in the menu. */
+export const VIEW_CHOICES: readonly ViewChoice[] = (
+  [
+    { key: "overview", name: OVERVIEW_PAGE.name },
+    ...MODULES.flatMap((m) => [{ key: m.key, name: m.name }, ...SUB_VIEWS.filter((v) => v.parent === m.key)]),
+  ] satisfies ViewChoice[]
+).map((v): ViewChoice => ({ ...v, needs: VIEW_NEEDS[v.key] }));
 
 export const USERS_PAGE: MenuItem = { name: "Users", icon: "Users", path: "admin/users" };
 

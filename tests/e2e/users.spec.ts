@@ -50,6 +50,26 @@ test("Comments can only be ticked with NPS, and goes when NPS does", async ({ br
   await expect(comments).toBeDisabled();
 });
 
+test("Clinic overview can only be ticked with one of its views, and goes with the last of them", async ({
+  browser,
+}) => {
+  const page = await signedInPage(browser, "admin");
+  await page.goto("/se/admin/users");
+  await page.getByRole("button", { name: "Invite user" }).click();
+  const overview = page.getByRole("checkbox", { name: "Clinic overview" });
+  const availability = page.getByRole("checkbox", { name: "Availability" });
+  const nps = page.getByRole("checkbox", { name: "NPS" });
+  await expect(overview).toBeDisabled();
+  await availability.check();
+  await nps.check();
+  await overview.check();
+  await availability.uncheck();
+  await expect(overview).toBeChecked();
+  await nps.uncheck();
+  await expect(overview).not.toBeChecked();
+  await expect(overview).toBeDisabled();
+});
+
 test("an admin can't change their own role, and the e-mail is locked when editing", async ({ browser }) => {
   const page = await signedInPage(browser, "admin");
   await page.goto("/se/admin/users");

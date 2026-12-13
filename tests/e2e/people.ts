@@ -15,7 +15,15 @@ export const PEOPLE = {
     first: "Vera",
     last: "Viewer",
     role: "viewer",
-    views: ["availability", "nps"],
+    views: ["overview", "availability", "nps"],
+    markets: ["se"],
+  },
+  noOverview: {
+    email: "e2e-no-overview@oralcare.se",
+    first: "Olle",
+    last: "Olsson",
+    role: "viewer",
+    views: ["availability", "booking-statistics", "nps"],
     markets: ["se"],
   },
   agency: {

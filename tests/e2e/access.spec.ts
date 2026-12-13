@@ -21,6 +21,18 @@ test("the menu shows only the viewer's views, and other links go to the start pa
   }
 });
 
+test("Clinic overview needs its own tick, also with all the views it draws on", async ({ browser }) => {
+  const page = await signedInPage(browser, "noOverview");
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/se\/availability$/);
+  await expect(page.getByRole("link", { name: "Online bookings", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Clinic overview", exact: true })).toHaveCount(0);
+  for (const path of ["/se/overview", "/se/overview/1", "/se/overview/export"]) {
+    await page.goto(path);
+    await expect(page, path).toHaveURL(/\/se\/availability$/);
+  }
+});
+
 test("a Coming soon module shows its name and that it is being built", async ({ browser }) => {
   const page = await signedInPage(browser, "admin");
   await page.goto("/se/funnel");

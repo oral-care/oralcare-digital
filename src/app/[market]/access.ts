@@ -38,7 +38,7 @@ export async function requireAdmin(param: string): Promise<{ viewer: Viewer; mar
   return access;
 }
 
-/** Clinic overview: at least one of the views it draws on (plan 4.18). */
+/** Clinic overview: its tick and at least one of the views it draws on (plan 4.18). */
 export async function requireOverview(param: string): Promise<{ viewer: Viewer; market: MarketCode }> {
   const access = await requireMarket(param);
   if (!canOpenOverview(access.viewer)) redirect(homePath(access.viewer, access.market));

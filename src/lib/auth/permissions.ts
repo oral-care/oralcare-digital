@@ -1,6 +1,6 @@
 import type { Role, ViewKey } from "@/lib/db/schema/auth";
 import { MARKET_CODES, type MarketCode } from "@/lib/markets";
-import { MODULES, OVERVIEW_PAGE, OVERVIEW_VIEWS, SUB_VIEWS } from "@/lib/modules";
+import { MODULES, OVERVIEW_PAGE, VIEW_NEEDS } from "@/lib/modules";
 
 // Who may open what (plan 3.3 and 11). A viewer reads the views and markets an
 // admin has ticked; an admin also invites, changes and removes users, in every
@@ -20,16 +20,19 @@ export type Viewer = {
 
 export const isAdmin = (viewer: Viewer) => viewer.role === "admin";
 
-/** A view the viewer has. A view inside a module, such as Comments, needs the module's too. */
+/**
+ * A view the viewer has. One that needs another, such as Comments or Clinic
+ * overview, also needs at least one of those.
+ */
 export function canOpenView(viewer: Viewer, view: ViewKey): boolean {
-  const parent = SUB_VIEWS.find((v) => v.key === view)?.parent;
-  return viewer.views.includes(view) && (!parent || viewer.views.includes(parent));
+  const needs = VIEW_NEEDS[view];
+  return viewer.views.includes(view) && (!needs || needs.some((v) => canOpenView(viewer, v)));
 }
 
 export const canOpenMarket = (viewer: Viewer, market: MarketCode) => viewer.markets.includes(market);
 
-/** Clinic overview shows for anyone with one of the views it draws on (plan 4.18). */
-export const canOpenOverview = (viewer: Viewer) => OVERVIEW_VIEWS.some((v) => canOpenView(viewer, v));
+/** Clinic overview shows for anyone with its tick and one of the views it draws on (plan 4.18). */
+export const canOpenOverview = (viewer: Viewer) => canOpenView(viewer, "overview");
 
 /** The viewer's views in menu order. */
 export const openViews = (viewer: Viewer): ViewKey[] =>
@@ -40,17 +43,15 @@ export const openMarkets = (viewer: Viewer): MarketCode[] =>
   MARKET_CODES.filter((code) => canOpenMarket(viewer, code));
 
 /**
- * Where the viewer starts (plan 3.3 and 4.1): Clinic overview with at least two
- * of the views it draws on, otherwise the first view, in the given market if
- * they may open it, otherwise in their first market. Without a view or a
- * market: /no-access.
+ * Where the viewer starts (plan 3.3 and 4.1): Clinic overview if they have it,
+ * otherwise the first view, in the given market if they may open it, otherwise
+ * in their first market. Without a view or a market: /no-access.
  */
 export function homePath(viewer: Viewer, market?: string): string {
   const [view] = openViews(viewer);
   const markets = openMarkets(viewer);
   const chosen = markets.find((code) => code === market) ?? markets[0];
   if (!view || !chosen) return "/no-access";
-  if (OVERVIEW_VIEWS.filter((v) => canOpenView(viewer, v)).length >= 2)
-    return `/${chosen}/${OVERVIEW_PAGE.path}`;
+  if (canOpenOverview(viewer)) return `/${chosen}/${OVERVIEW_PAGE.path}`;
   return `/${chosen}/${MODULES.find((m) => m.key === view)!.path}`;
 }
