@@ -122,3 +122,59 @@ test("Download Excel gives an Excel file made just now", async ({ browser }) => 
     expect(body.subarray(0, 2).toString()).toBe("PK");
   }
 });
+
+// The made-up answers in the last 30 days: 29 days of visits, each with four
+// comments (two at Alfa beyond a 10 and an 8, one from a 3 who also replies to
+// the follow-up, and one at Beta). The 3 writes a phone number and the reply
+// an e-mail address.
+test("Comments shows what patients wrote, with numbers and addresses hidden", async ({ browser }) => {
+  const page = await signedInPage(browser, "admin");
+  await page.goto("/se/nps/comments");
+  await expect(page.getByRole("heading", { name: "Comments", level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle("Comments · Oral Care Digital");
+  await expect(page.getByText(/^116\s*comments$/)).toBeVisible();
+  await expect(page.getByText("29 of the 29 who scored 0 to 6 wrote something.")).toBeVisible();
+  await expect(page.getByText("29 of the 29 who got a follow-up SMS wrote back.")).toBeVisible();
+  await expect(page.getByText("116 comments, newest first.")).toBeVisible();
+  await expect(page.getByText("number hidden").first()).toBeVisible();
+  await expect(page.getByText("e-mail hidden").first()).toBeVisible();
+  await expect(page.getByText(/^Reply to the follow-up, /).first()).toBeVisible();
+  expect(await page.content()).not.toMatch(/070-123|123 45 67|patient@example\.com/);
+
+  await page.getByRole("button", { name: "With a follow-up reply" }).click();
+  await expect(page.getByText("29 comments, newest first.")).toBeVisible();
+  await page.getByRole("button", { name: "Answers and replies" }).click();
+  await page.getByRole("button", { name: "9 to 10" }).click();
+  await expect(page.getByText("58 comments, newest first.")).toBeVisible();
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search the comments" }).fill("PARKERING");
+  await expect(page.getByText("29 comments, newest first.")).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search the comments" }).fill("");
+  await expect(page.locator("main li")).toHaveCount(50);
+  await page.getByRole("button", { name: "Show 50 more" }).click();
+  await expect(page.locator("main li")).toHaveCount(100);
+});
+
+test("only those with Comments see them, in the menu, on NPS and on a clinic's page", async ({ browser }) => {
+  const admin = await signedInPage(browser, "admin");
+  await admin.goto("/se/nps");
+  await expect(admin.getByRole("link", { name: "Comments", exact: true })).toBeVisible();
+  await expect(admin.getByRole("heading", { name: "What patients write" })).toBeVisible();
+  await expect(admin.getByText("Fick vänta 40 minuter. Ring mig på").first()).toBeVisible();
+  await admin.getByRole("link", { name: /See all 116 comments/ }).click();
+  await expect(admin).toHaveURL(/\/se\/nps\/comments/);
+  await admin.goto("/se/nps/clinics/1");
+  await expect(admin.getByRole("heading", { name: "Comments" })).toBeVisible();
+  await expect(admin.getByText("87 comments, newest first.")).toBeVisible();
+
+  const viewer = await signedInPage(browser, "viewer");
+  await viewer.goto("/se/nps");
+  await expect(viewer.getByRole("heading", { name: "NPS", level: 1 })).toBeVisible();
+  await expect(viewer.getByRole("link", { name: "Comments", exact: true })).toHaveCount(0);
+  await expect(viewer.getByText("What patients write")).toHaveCount(0);
+  await viewer.goto("/se/nps/clinics/1");
+  await expect(viewer.getByRole("heading", { name: "Oral Care Alfa", level: 1 })).toBeVisible();
+  await expect(viewer.getByText("number hidden")).toHaveCount(0);
+  await viewer.goto("/se/nps/comments");
+  await expect(viewer).toHaveURL(/\/se\/availability$/);
+});

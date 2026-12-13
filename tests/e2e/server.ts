@@ -20,7 +20,15 @@ export const PORT = 3100;
 const DB_PORT = 54339;
 const ROLES = ["oc_migrator", "oc_collector", "oc_app", "oc_backup"] as const;
 
-const ALL_VIEWS = ["availability", "booking-statistics", "nps", "funnel", "tracking-framework", "monitoring"];
+const ALL_VIEWS = [
+  "availability",
+  "booking-statistics",
+  "nps",
+  "nps-comments",
+  "funnel",
+  "tracking-framework",
+  "monitoring",
+];
 
 async function main(): Promise<void> {
   const dir = await mkdtemp(path.join(tmpdir(), "oralcare-digital-e2e-"));

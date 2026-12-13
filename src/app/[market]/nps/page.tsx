@@ -1,11 +1,15 @@
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 
 import { Section } from "@/components/availability/section";
 import { StatCard, StatGrid } from "@/components/availability/stat-card";
 import { NpsTreatments, NpsTrend } from "@/components/nps/client";
+import { CommentRows } from "@/components/nps/comments";
 import { Funnel, Hero, RankList, Scores, Speed, WhenRows, type RankRow } from "@/components/nps/parts";
-import type { SearchParams } from "@/lib/availability/filters";
+import { canOpenView } from "@/lib/auth/permissions";
+import { filterSearch, type SearchParams } from "@/lib/availability/filters";
 import { weekStart } from "@/lib/bookings/figures";
 import type { MarketCode } from "@/lib/markets";
 import {
@@ -24,15 +28,16 @@ import { shortDate } from "@/lib/time";
 
 import { requireView } from "../access";
 import { countChange, fmt, loadNpsPage, percentChange, periodSub } from "../booking-statistics/shared";
-import { averageChange, pointsChange } from "./shared";
+import { averageChange, pointsChange, shownComments } from "./shared";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("nps.pages"))("overview") };
 }
 
 // NPS (plan 4.16): the average score first, then NPS explained, the cards,
-// NPS over time, the scores, from visit to answer, where to look, by
-// treatment, when the visit was and how fast patients answer.
+// NPS over time, the scores, from visit to answer, where to look, what
+// patients write (with Comments), by treatment, when the visit was and how
+// fast patients answer.
 export default async function NpsOverview({
   params,
   searchParams,
@@ -40,16 +45,21 @@ export default async function NpsOverview({
   params: Promise<{ market: string }>;
   searchParams: Promise<SearchParams>;
 }) {
-  const { market } = await requireView((await params).market, "nps");
-  return <Content market={market} searchParams={searchParams} />;
+  const { viewer, market } = await requireView((await params).market, "nps");
+  return (
+    <Content market={market} searchParams={searchParams} comments={canOpenView(viewer, "nps-comments")} />
+  );
 }
 
 async function Content({
   market,
   searchParams,
+  comments,
 }: {
   market: MarketCode;
   searchParams: Promise<SearchParams>;
+  /** Whether the viewer has Comments. */
+  comments: boolean;
 }) {
   const t = await getTranslations("nps");
   const title = t("pages.overview");
@@ -57,6 +67,12 @@ async function Content({
   if ("content" in loaded) return loaded.content;
   const { page } = loaded;
   const { source, range, prev, epr, chosen } = page;
+  const written = comments
+    ? await shownComments(market, page.registry.clinics, range.from, range.to, epr)
+    : null;
+  const latest = (written ?? [])
+    .filter((c) => c.text !== null && c.score !== null && c.score <= 6)
+    .slice(0, 5);
 
   const now = npsTotals(source.days, range, epr);
   const before = prev ? npsTotals(source.days, prev, epr) : null;
@@ -186,6 +202,36 @@ async function Content({
           <RankList title={t("look.detractors")} rows={worst} empty={t("look.noDetractors")} hrefOf={href} />
         </div>
       </Section>
+
+      {comments ? (
+        <Section
+          title={t("comments.latest.title")}
+          sub={t("comments.latest.sub", { from: shortDate(range.from), to: shortDate(range.to) })}
+        >
+          <div className="rounded-xl border border-border bg-card px-5 pt-1 pb-4">
+            {written === null ? (
+              <p className="pt-4 text-paragraph-small text-muted-foreground">{t("readFailed.title")}</p>
+            ) : (
+              <>
+                {latest.length ? (
+                  <CommentRows comments={latest} />
+                ) : (
+                  <p className="pt-4 text-paragraph-small text-muted-foreground">
+                    {t("comments.latest.none")}
+                  </p>
+                )}
+                <Link
+                  href={`/${market}/nps/comments${filterSearch(page.filters)}`}
+                  className="mt-3 inline-flex items-center gap-1 text-paragraph-xs font-semibold no-underline focus-ring hover:underline"
+                >
+                  {t("comments.latest.all", { count: written.length })}
+                  <ArrowRight aria-hidden="true" className="size-3.5" />
+                </Link>
+              </>
+            )}
+          </div>
+        </Section>
+      ) : null}
 
       <NpsTreatments
         treatments={npsByType(source.types, range, epr, "treatment")}

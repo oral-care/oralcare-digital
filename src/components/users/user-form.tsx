@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { CornerDownRight } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { EYEBROW } from "@/components/layout/eyebrow";
@@ -14,7 +15,12 @@ import type { ActionResult, MarketOption, UserActions, UserListRow, ViewOption }
 
 type Errors = Partial<Record<string, string>>;
 
-/** Checkboxes with "All", which is ticked exactly when every box is (plan 4.9). */
+/**
+ * Checkboxes with "All", which is ticked exactly when every box is (plan 4.9).
+ * A box with a parent, such as Comments under NPS, comes right after it, can
+ * only be ticked when the parent is, and goes with it when the parent is
+ * unticked.
+ */
 function Checks<K extends string>({
   label,
   allLabel,
@@ -25,26 +31,51 @@ function Checks<K extends string>({
 }: {
   label: string;
   allLabel: string;
-  options: { key: K; name: string }[];
+  options: { key: K; name: string; parent?: K }[];
   value: K[];
   onChange: (next: K[]) => void;
   error?: string;
 }) {
   const all = options.every((o) => value.includes(o.key));
-  const item = (key: string, name: string, checked: boolean, toggle: () => void) => (
-    <label key={key} className="inline-flex cursor-pointer items-center gap-2.5 text-paragraph-small">
-      <Checkbox checked={checked} onCheckedChange={toggle} />
+  const item = (
+    key: string,
+    name: string,
+    checked: boolean,
+    toggle: () => void,
+    child = false,
+    disabled = false,
+  ) => (
+    <label
+      key={key}
+      className={cn(
+        "inline-flex items-center gap-2.5 text-paragraph-small",
+        disabled ? "cursor-not-allowed text-muted-foreground" : "cursor-pointer",
+      )}
+    >
+      {child ? <CornerDownRight aria-hidden="true" className="-mr-1 size-4 text-muted-foreground" /> : null}
+      <Checkbox checked={checked} onCheckedChange={toggle} disabled={disabled} />
       {name}
     </label>
   );
+  const toggle = (key: K) =>
+    onChange(
+      value.includes(key)
+        ? value.filter((v) => v !== key && options.find((o) => o.key === v)?.parent !== key)
+        : [...value, key],
+    );
   return (
     <fieldset>
       <legend className={EYEBROW}>{label}</legend>
       <div className="mt-2.5 flex flex-wrap gap-x-6 gap-y-3">
         {item("all", allLabel, all, () => onChange(all ? [] : options.map((o) => o.key)))}
         {options.map((o) =>
-          item(o.key, o.name, value.includes(o.key), () =>
-            onChange(value.includes(o.key) ? value.filter((v) => v !== o.key) : [...value, o.key]),
+          item(
+            o.key,
+            o.name,
+            value.includes(o.key),
+            () => toggle(o.key),
+            Boolean(o.parent),
+            Boolean(o.parent && !value.includes(o.parent)),
           ),
         )}
       </div>

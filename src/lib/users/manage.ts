@@ -10,6 +10,7 @@ import { ROLES, VIEW_KEYS } from "@/lib/db/schema/auth";
 import { invitationEmail } from "@/lib/email/emails";
 import { sendBatch, type Fetcher } from "@/lib/email/resend";
 import { MARKET_CODES, marketByCode } from "@/lib/markets";
+import { SUB_VIEWS } from "@/lib/modules";
 
 // Inviting, changing and removing users (plan 3.4, 4.9 and 11). Each runs in
 // one transaction. The admins are counted with SELECT ... FOR UPDATE, so two
@@ -27,7 +28,13 @@ const fail = (field: Field, key: string): Result => ({
 const access = z.object({
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
-  views: z.array(z.enum(VIEW_KEYS)).min(1),
+  // A view inside a module, such as Comments, needs the module's view (plan 3.3).
+  views: z
+    .array(z.enum(VIEW_KEYS))
+    .min(1)
+    .refine((views) => SUB_VIEWS.every((v) => !views.includes(v.key) || views.includes(v.parent)), {
+      message: "subView",
+    }),
   markets: z.array(z.enum(MARKET_CODES)).min(1),
   role: z.enum(ROLES),
 });
@@ -42,7 +49,7 @@ function validate(
   const errors: Partial<Record<Field, string>> = {};
   for (const issue of parsed.error.issues) {
     const field = String(issue.path[0]) as Field;
-    errors[field] ??= `users.errors.${field}`;
+    errors[field] ??= issue.message === "subView" ? "users.errors.subView" : `users.errors.${field}`;
   }
   return { ok: false, result: { ok: false, errors } };
 }

@@ -36,5 +36,6 @@ export type UserActions = {
   remove: (id: string) => Promise<ActionResult>;
 };
 
-export type ViewOption = { key: ViewKey; name: string };
+/** A view to tick. One with `parent` can only be ticked with the parent ticked. */
+export type ViewOption = { key: ViewKey; name: string; parent?: ViewKey };
 export type MarketOption = { code: MarketCode; name: string; domain: string };

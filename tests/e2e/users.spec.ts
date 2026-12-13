@@ -35,6 +35,21 @@ test("the form says what is missing at each field", async ({ browser }) => {
   await expect(page.getByText("Enter a first name.")).toBeVisible();
 });
 
+test("Comments can only be ticked with NPS, and goes when NPS does", async ({ browser }) => {
+  const page = await signedInPage(browser, "admin");
+  await page.goto("/se/admin/users");
+  await page.getByRole("button", { name: "Invite user" }).click();
+  const nps = page.getByRole("checkbox", { name: "NPS" });
+  const comments = page.getByRole("checkbox", { name: "Comments" });
+  await expect(comments).toBeDisabled();
+  await nps.check();
+  await comments.check();
+  await expect(comments).toBeChecked();
+  await nps.uncheck();
+  await expect(comments).not.toBeChecked();
+  await expect(comments).toBeDisabled();
+});
+
 test("an admin can't change their own role, and the e-mail is locked when editing", async ({ browser }) => {
   const page = await signedInPage(browser, "admin");
   await page.goto("/se/admin/users");

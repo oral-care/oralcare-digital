@@ -7,7 +7,7 @@ import { removeAction, inviteAction, updateAction } from "@/lib/users/actions";
 import { listUsers } from "@/lib/users/data";
 import { clock, shortDay } from "@/lib/email/format";
 import { MARKETS, MARKET_CODES } from "@/lib/markets";
-import { MODULES } from "@/lib/modules";
+import { VIEW_CHOICES } from "@/lib/modules";
 import { STOCKHOLM, zonedDay } from "@/lib/time";
 
 import { requireAdmin } from "../../access";
@@ -26,10 +26,10 @@ export default async function Users({ params }: { params: Promise<{ market: stri
   const today = zonedDay(new Date(), STOCKHOLM);
 
   const viewNames = (keys: string[]) =>
-    keys.length === MODULES.length
+    keys.length === VIEW_CHOICES.length
       ? t("allViews")
-      : MODULES.filter((m) => keys.includes(m.key))
-          .map((m) => m.name)
+      : VIEW_CHOICES.filter((v) => keys.includes(v.key))
+          .map((v) => v.name)
           .join(", ");
   const marketNames = (codes: string[]) =>
     codes.length === MARKET_CODES.length
@@ -61,7 +61,7 @@ export default async function Users({ params }: { params: Promise<{ market: stri
   return (
     <UsersPage
       rows={rows}
-      views={MODULES.map((m) => ({ key: m.key, name: m.name }))}
+      views={VIEW_CHOICES.map((v) => ({ key: v.key, name: v.name, parent: v.parent }))}
       markets={MARKETS.map((m) => ({ code: m.code, name: m.name, domain: m.emailDomain }))}
       actions={{ invite: inviteAction, update: updateAction, remove: removeAction }}
     />

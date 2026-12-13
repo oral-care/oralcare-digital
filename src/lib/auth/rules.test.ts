@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ViewKey } from "@/lib/db/schema/auth";
 import type { MarketCode } from "@/lib/markets";
-import { viewOfPath } from "@/lib/modules";
+import { VIEW_CHOICES, viewOfPath } from "@/lib/modules";
 
 import { isGroupEmail, marketForEmail, normalizeEmail } from "./allowed-email";
 import { canOpenView, homePath, openMarkets, openViews, type Viewer } from "./permissions";
@@ -60,6 +60,15 @@ describe("permissions", () => {
     expect(canOpenView(viewer(["nps"], ["se"]), "availability")).toBe(false);
     const agency = viewer(["tracking-framework", "availability"], ["se"], { email: "kim@agency.example" });
     expect(openViews(agency)).toEqual(["availability", "tracking-framework"]);
+  });
+
+  it("opens Comments only together with NPS, and never starts on it", () => {
+    expect(canOpenView(viewer(["nps", "nps-comments"], ["se"]), "nps-comments")).toBe(true);
+    expect(canOpenView(viewer(["nps-comments"], ["se"]), "nps-comments")).toBe(false);
+    expect(canOpenView(viewer(["nps"], ["se"]), "nps-comments")).toBe(false);
+    expect(openViews(viewer(["nps-comments"], ["se"]))).toEqual([]);
+    expect(homePath(viewer(["nps-comments"], ["se"]))).toBe("/no-access");
+    expect(VIEW_CHOICES.map((v) => v.key).slice(2, 4)).toEqual(["nps", "nps-comments"]);
   });
 
   it("starts on the first view in menu order, in the chosen market if it is theirs", () => {

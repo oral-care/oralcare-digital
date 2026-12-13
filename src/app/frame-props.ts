@@ -49,7 +49,9 @@ export async function frameProps(viewer: Viewer, market?: MarketCode): Promise<F
     if (built) {
       groups.push({
         label,
-        items: built.pages.map((p) => ({ href: href(p.path), label: p.name, icon: p.icon })),
+        items: built.pages
+          .filter((p) => !p.view || canOpenView(viewer, p.view))
+          .map((p) => ({ href: href(p.path), label: p.name, icon: p.icon })),
       });
     }
   }

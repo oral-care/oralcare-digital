@@ -8,7 +8,9 @@ import { Section } from "@/components/availability/section";
 import { StatCard, StatGrid } from "@/components/availability/stat-card";
 import { HeaderTip } from "@/components/data-table/header-tip";
 import { CELL, NUM, PlainHeader, Table } from "@/components/data-table/table";
+import { CommentList } from "@/components/nps/comments";
 import { Hero } from "@/components/nps/parts";
+import { canOpenView } from "@/lib/auth/permissions";
 import { filterSearch, withFilters, type SearchParams } from "@/lib/availability/filters";
 import { registry } from "@/lib/bookings/data/load";
 import type { MarketCode } from "@/lib/markets";
@@ -26,7 +28,7 @@ import { cn } from "@/lib/utils";
 
 import { requireView } from "../../../access";
 import { countChange, fmt, loadNpsPage, percentChange, periodSub } from "../../../booking-statistics/shared";
-import { averageChange, pointsChange } from "../../shared";
+import { averageChange, pointsChange, shownComments } from "../../shared";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("nps.pages"))("clinics") };
@@ -34,7 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // A clinic's NPS page (plan 4.16): the same heading as NPS for the clinic, and
 // a table that compares the period before, the period, the time since the
-// answers started and all clinics in the period.
+// answers started and all clinics in the period, and with Comments what the
+// clinic's patients wrote.
 export default async function NpsClinic({
   params,
   searchParams,
@@ -43,21 +46,31 @@ export default async function NpsClinic({
   searchParams: Promise<SearchParams>;
 }) {
   const { market: param, clinicId } = await params;
-  const { market } = await requireView(param, "nps");
+  const { viewer, market } = await requireView(param, "nps");
   // Before the slow read, so a clinic from another market answers 404 at once.
   const reg = await registry(market, "nps");
   if (reg && !reg.clinics.some((c) => String(c.id) === clinicId)) notFound();
-  return <Content market={market} clinicId={clinicId} searchParams={searchParams} />;
+  return (
+    <Content
+      market={market}
+      clinicId={clinicId}
+      searchParams={searchParams}
+      comments={canOpenView(viewer, "nps-comments")}
+    />
+  );
 }
 
 async function Content({
   market,
   clinicId,
   searchParams,
+  comments,
 }: {
   market: MarketCode;
   clinicId: string;
   searchParams: Promise<SearchParams>;
+  /** Whether the viewer has Comments. */
+  comments: boolean;
 }) {
   const t = await getTranslations("nps");
   const loaded = await loadNpsPage(market, t("pages.clinics"), await searchParams);
@@ -77,6 +90,12 @@ async function Content({
     page.range,
     new Set(page.registry.clinics.flatMap((c) => (c.epr ? [c.epr] : []))),
   );
+  const written =
+    comments && clinic.epr
+      ? await shownComments(market, page.registry.clinics, page.range.from, page.range.to, one)
+      : comments
+        ? []
+        : null;
   const rate = responseRate(now);
   const back = `/${market}/nps/clinics${filterSearch(withFilters(page.filters, { clinics: [] }))}`;
   const rows: [string, (c: NpsCounts | null) => string][] = [
@@ -198,6 +217,18 @@ async function Content({
           </Table>
         </div>
       </Section>
+      {comments ? (
+        <Section
+          title={t("comments.clinic.title")}
+          sub={t("comments.clinic.sub", { from: shortDate(page.range.from), to: shortDate(page.range.to) })}
+        >
+          {written === null ? (
+            <p className="text-paragraph-small text-muted-foreground">{t("readFailed.title")}</p>
+          ) : (
+            <CommentList comments={written} />
+          )}
+        </Section>
+      ) : null}
     </>
   );
 }

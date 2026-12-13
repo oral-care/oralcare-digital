@@ -1,17 +1,19 @@
 import { Client, Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
-import { readBookings, readNps } from "@/lib/bookings/data/source";
+import { readBookings, readComments, readNps } from "@/lib/bookings/data/source";
 import { bookingLogQuery, readBookingLog } from "@/lib/db/booking-log";
 import { bookingTotals, failuresIn } from "@/lib/bookings/figures";
 import { addDays } from "@/lib/time";
+import type { CommentPart } from "@/lib/nps/comments";
 import { average, nps, npsTotals } from "@/lib/nps/figures";
 
 import { seedBookingLog } from "../support/booking-log-seed";
 
 // Booking statistics and NPS read oralcare.se's database (plan 6.7 and 15.2):
 // against a made-up copy, the counts per day and clinic, the failed attempts,
-// the market filter, the time zone and a read-only role.
+// the market filter, the time zone, the comments with numbers and addresses
+// hidden, and a read-only role.
 
 const urls = inject("databaseUrls");
 let pool: Pool;
@@ -97,6 +99,33 @@ describe("the booking log", () => {
     expect(nps(total)).not.toBeNull();
     expect(average(total)).toBeGreaterThan(5);
     expect(source.speed.median).toBe(10);
+  });
+
+  it("reads what patients wrote beyond the score, with numbers and addresses hidden", async () => {
+    const source = await readNps(bookingLogQuery(pool), "se", STOCKHOLM);
+    const last = [...new Set(source.days.map((d) => d.day))].sort().at(-1)!;
+    const read = (market: string, clinics: string[]) =>
+      readComments(bookingLogQuery(pool), market, STOCKHOLM, last, last, clinics);
+    const shown = (parts: CommentPart[] | null) =>
+      parts?.map((p) => ("text" in p ? p.text : `[${p.hidden}]`)).join("") ?? null;
+
+    const comments = await read("se", ["9000", "9001"]);
+    // A day: at 9000 a 10, the 8 and the 3 wrote more, and at 9001 a 10. A score alone is no comment.
+    expect(comments.map((c) => `${c.clinic} ${c.score} ${shown(c.text)}`).sort()).toEqual([
+      "9000 10 Trevlig personal och kort väntetid",
+      "9000 3 Fick vänta 40 minuter. Ring mig på [number]",
+      "9000 8 Bra, men svårt att hitta parkering",
+      "9001 10 Trevlig personal och kort väntetid",
+    ]);
+    const three = comments.find((c) => c.score === 3)!;
+    expect(three.day).toBe(last);
+    expect(three.reply?.day).toBe(last);
+    expect(shown(three.reply?.text ?? null)).toBe("Mejla mig hellre på [email]");
+    expect(JSON.stringify(comments)).not.toMatch(/070|123 45 67|example\.com/);
+
+    // Only the clinics and the market asked for.
+    expect(await read("se", ["9001"])).toHaveLength(1);
+    expect(await read("no", ["9000", "9001"])).toHaveLength(0);
   });
 
   it("can only read, never write", async () => {
