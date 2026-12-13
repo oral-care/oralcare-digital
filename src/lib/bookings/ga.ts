@@ -11,6 +11,8 @@ export type GaBookings = {
   patients: { new: number; existing: number };
   origin: { site: number; myPages: number };
   channels: { name: string; count: number }[];
+  /** New and existing patients per clinic, by Muntra's clinic id, when fetched (plan 4.18). */
+  clinics?: Record<string, { new: number; existing: number }>;
 };
 
 export const gaSchema = z.object({
@@ -22,4 +24,10 @@ export const gaSchema = z.object({
   channels: z
     .array(z.object({ name: z.string().min(1).max(40), count: z.number().int().nonnegative() }))
     .max(20),
+  clinics: z
+    .record(
+      z.string().min(1).max(40),
+      z.object({ new: z.number().int().nonnegative(), existing: z.number().int().nonnegative() }),
+    )
+    .optional(),
 });

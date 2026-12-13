@@ -21,6 +21,7 @@ Det här dokumentet beskriver exakt allt appen ska göra: sidor, regler, insamli
 ## 1. Vad som byggs
 
 - **Webbappen Oral Care Digital** på `https://digital.oralcaregroup.com`, på engelska.
+- **Clinic overview:** Availability, Booking statistics, NPS och Google Analytics per klinik och region på en sida, med det som sticker ut först och en sida per klinik med allt samlat (avsnitt 4.18).
 - **Modulen Availability:** de lediga tider patienterna kan boka på oralcare.se, jämfört med det Muntra publicerar för onlinebokning, över tid, per marknad, region, klinik och behandling.
 - **Insamlingen:** mäter varannan timme kl 06-22 svensk tid och sparar allt över tid, eftersom historik inte kan tas fram i efterhand.
 - **Inloggning** med engångskod via mejl, och användare med vyer, marknader och roll.
@@ -92,7 +93,8 @@ Appen byggs från början för Vercel Pro och ett privat repo, men driftsätts f
 - **Marknader:** en användare ser bara sina marknader. Den som har en marknad kommer direkt in efter koden. Den som har flera väljer marknad efter koden och byter i väljaren högst upp i menyn. Marknader utan behörighet syns gråa i väljaren och går inte att öppna.
 - **Roller:** viewer läser. Admin kan dessutom bjuda in, ändra och ta bort användare.
 - **"All views" och "All markets"** sparas som en rad per vy och marknad, så att en ny modul eller marknad aldrig öppnas för någon av sig själv. Därför har ingen Comments från start, inte heller admin, förrän en admin bockar i den.
-- **Startsida:** den första vyn användaren har. Har användaren ingen vy visas "You don't have access to any views".
+- **Startsida:** Clinic overview för den som har minst två av Availability, Booking statistics och NPS, annars den första vyn användaren har. Har användaren ingen vy visas "You don't have access to any views".
+- **Clinic overview** har ingen egen bock. Den syns för den som har minst en av Availability, Booking statistics och NPS, och visar bara delarna från de vyer användaren har (avsnitt 4.18).
 
 ### 3.4 Inbjuda, ändra och ta bort
 
@@ -111,24 +113,25 @@ Allt i gränssnittet är på engelska och hämtas från `messages/en.json`. Utse
 
 Marknaden ligger först i adressen, som landet i oralcare.se.
 
-| Sida                                               | Adress                                                                                                        |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Startsidan                                         | `/` och `/{marknad}` skickar till användarens startsida, eller till `/sign-in`                                |
-| Logga in                                           | `/sign-in`, `/sign-in/code`, `/sign-in/market`                                                                |
-| What patients see (startsida för Availability)     | `/{marknad}/availability`                                                                                     |
-| Clinics                                            | `/{marknad}/availability/clinics`                                                                             |
-| Klinikens sida                                     | `/{marknad}/availability/clinics/{klinik}`                                                                    |
-| Patient vs Muntra                                  | `/{marknad}/availability/patient-vs-muntra`                                                                   |
-| Online bookings (startsida för Booking statistics) | `/{marknad}/booking-statistics`                                                                               |
-| Clinics för bokningar                              | `/{marknad}/booking-statistics/clinics` och klinikens sida `/{marknad}/booking-statistics/clinics/{klinik}`   |
-| Failed bookings                                    | `/{marknad}/booking-statistics/failed`                                                                        |
-| NPS (startsida för NPS)                            | `/{marknad}/nps`                                                                                              |
-| Clinics för NPS                                    | `/{marknad}/nps/clinics` och klinikens sida `/{marknad}/nps/clinics/{klinik}`                                 |
-| Comments                                           | `/{marknad}/nps/comments`, bara med Comments                                                                  |
-| Excel-filer                                        | `/{marknad}/booking-statistics/export` och `/{marknad}/nps/export`, med perioden och klinikfiltret i adressen |
-| Coming soon                                        | `/{marknad}/funnel`, `/{marknad}/tracking-framework` och `/{marknad}/monitoring`                              |
-| Users (admin)                                      | `/{marknad}/admin/users`. Listan gäller alla marknader, och marknaden i adressen styr bara ramen              |
-| Ingen vy                                           | `/no-access`                                                                                                  |
+| Sida                                               | Adress                                                                                                            |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Startsidan                                         | `/` och `/{marknad}` skickar till användarens startsida, eller till `/sign-in`                                    |
+| Logga in                                           | `/sign-in`, `/sign-in/code`, `/sign-in/market`                                                                    |
+| Clinic overview                                    | `/{marknad}/overview` och klinikens sida `/{marknad}/overview/{klinik}`, Excel-filen `/{marknad}/overview/export` |
+| What patients see (startsida för Availability)     | `/{marknad}/availability`                                                                                         |
+| Clinics                                            | `/{marknad}/availability/clinics`                                                                                 |
+| Klinikens sida                                     | `/{marknad}/availability/clinics/{klinik}`                                                                        |
+| Patient vs Muntra                                  | `/{marknad}/availability/patient-vs-muntra`                                                                       |
+| Online bookings (startsida för Booking statistics) | `/{marknad}/booking-statistics`                                                                                   |
+| Clinics för bokningar                              | `/{marknad}/booking-statistics/clinics` och klinikens sida `/{marknad}/booking-statistics/clinics/{klinik}`       |
+| Failed bookings                                    | `/{marknad}/booking-statistics/failed`                                                                            |
+| NPS (startsida för NPS)                            | `/{marknad}/nps`                                                                                                  |
+| Clinics för NPS                                    | `/{marknad}/nps/clinics` och klinikens sida `/{marknad}/nps/clinics/{klinik}`                                     |
+| Comments                                           | `/{marknad}/nps/comments`, bara med Comments                                                                      |
+| Excel-filer                                        | `/{marknad}/booking-statistics/export` och `/{marknad}/nps/export`, med perioden och klinikfiltret i adressen     |
+| Coming soon                                        | `/{marknad}/funnel`, `/{marknad}/tracking-framework` och `/{marknad}/monitoring`                                  |
+| Users (admin)                                      | `/{marknad}/admin/users`. Listan gäller alla marknader, och marknaden i adressen styr bara ramen                  |
+| Ingen vy                                           | `/no-access`                                                                                                      |
 
 - Marknaden är `se`, `no`, `dk` eller `nl`. Kliniken anges med appens löpnummer, och en klinik från en annan marknad ger 404.
 - **Adressen bär allt som går att välja:** filter, period, valet By treatment eller By clinic, sortering och vilka linjer som är dolda i grafen. En vy kan därför delas med en länk.
@@ -151,7 +154,7 @@ Logotypen står på samma plats i alla steg.
 - **Menyn till vänster** står still medan innehållet scrollar. Får grupperna inte plats på skärmen scrollar de för sig, och logotypen, marknadsväljaren och raden längst ner står kvar:
   - logotypen med "Digital", linjerad på gemenernas mittlinje;
   - marknadsväljaren, som alltid går att öppna: varje marknad med kod, namn och varumärke, en bock på den valda, och marknader utan behörighet gråa med ett lås, "No access" och förklaringen "You don't have access to {marknad}";
-  - grupperna Availability (What patients see, Clinics, Patient vs Muntra), Booking statistics (Online bookings, Clinics, Failed bookings), NPS (NPS, Clinics, Comments), Coming soon och Admin (Users), men bara de vyer användaren har;
+  - grupperna Overview (Clinic overview), Availability (What patients see, Clinics, Patient vs Muntra), Booking statistics (Online bookings, Clinics, Failed bookings), NPS (NPS, Clinics, Comments), Coming soon och Admin (Users), men bara de vyer användaren har;
   - längst ner tiden för senaste lyckade mätning, till exempel "Data updated today at 12:05" eller "Data updated Mon 26 Oct at 22:04", med en liten ikon. För en marknad utan data: "No data yet for {marknad}". Under det initialer, namn och e-post, och en knapp för att logga ut.
 - **Banner** överst i innehållet när datan är gammal (avsnitt 8.3).
 - **Byte av sida:** ramen och den förra sidan står kvar, och ikonen på länken i menyn pulserar tills den nya sidan är klar. Ingen grå platshållare visas.
@@ -378,14 +381,24 @@ Menyn har gruppen NPS med NPS, Clinics och Comments, där Comments bara syns fö
 
 - **NPS:** först snittbetyget, till exempel "9.7 out of 10", med förändringen. Under det fördelningen 9 till 10, 7 till 8 och 0 till 6, och längst ned NPS med förklaringen "the share who gave 9 or 10 minus the share who gave 0 to 6, from -100 to 100". Korten Answers, Response rate, Asked och Detractors (orange när den är över noll, förändringen i antal). NPS over time per vecka med svaren som staplar och axeln från 70. The scores 0 till 10. From visit to answer: besök, fick sms, svarade och gav betyg, och varför alla inte frågas. Where to look: lägst och högst NPS och flest detractors, bland kliniker med minst 30 svar. By treatment med samma två val som Booking statistics. When the visit was: NPS per veckodag och timme. How fast patients answer. Den som har Comments ser efter Where to look delen What patients write: de fem senaste kommentarerna från 0 till 6 i perioden och länken "See all {antal} comments".
 - **Clinics:** en rad per klinik med Average, NPS och förändring, Answers, Response rate, fördelningen och Detractors, sorterbar. Färre än 30 svar visas grått med "Few answers".
-- **Klinikens sida:** samma huvud som NPS-sidan och en tabell som jämför perioden före, perioden, tiden sedan start och hela marknaden. Den som har Comments ser klinikens kommentarer under tabellen, i samma lista som på Comments.
+- **Klinikens sida:** samma huvud som NPS-sidan, en tabell som jämför perioden före, perioden, tiden sedan start och hela marknaden, och By treatment för kliniken med samma två val som på NPS-sidan. Den som har Comments ser klinikens kommentarer under, i samma lista som på Comments.
 - **Comments:** "What patients write when they answer the SMS, and when they reply to the follow-up." En kommentar är texten patienten skriver i svaret på NPS-sms:et utöver betyget, och svaret på uppföljnings-sms:et som den som ger 0 till 6 får. Korten Comments (svar med text, förändringen och andelen av dem som svarade), From detractors (kommentarer från dem som gav 0 till 6, av alla som gav 0 till 6), Follow-up replies (svar på uppföljningen, av dem som fick den) och Clinics (kliniker med minst en kommentar). Under korten en lista, nyast först och 50 åt gången, med betyget, kliniken, regionen, besöksdagen, behandlingen och texten, och svaret på uppföljningen under med sin egen dag. Val för betyget (All, 0 to 6, 7 to 8 och 9 to 10) och för Answers and replies eller With a follow-up reply, och en sökruta som söker i båda texterna.
 - **Skyddet i kommentarerna:** telefonnummer och personnummer, en följd av minst sju siffror även med mellanslag, bindestreck, punkt eller plustecken emellan, byts mot "number hidden", och e-postadresser mot "e-mail hidden". Det görs på servern innan texten når webbläsaren. Namn går inte att hitta säkert, så ett namn som patienten själv skriver står kvar.
 - **Visas aldrig:** behandlarnas namn och id från Muntra, patienternas telefonnummer och patient-id, och kommentarerna för den som inte har Comments.
 
 ### 4.17 Excel-filerna
 
-Download Excel skapar filen när man klickar, av de senaste siffrorna, med den valda perioden och klinikfiltret. Första fliken säger när filen skapades och vilken period varje del gäller. Booking statistics har flikarna Summary, Clinics, Per day, Per week, Treatments, Booking types, Hours, Google Analytics och Failed bookings. NPS har Summary, Clinics, Per week, Scores, Treatments, Booking types och Visit time. Filerna innehåller inga kommentarer, inte heller för den som har Comments, och inga namn på personer eller telefonnummer. Filen skrivs av `src/lib/xlsx.ts` utan något extra paket.
+Download Excel skapar filen när man klickar, av de senaste siffrorna, med den valda perioden och klinikfiltret. Första fliken säger när filen skapades och vilken period varje del gäller. Booking statistics har flikarna Summary, Clinics, Per day, Per week, Treatments, Booking types, Hours, Google Analytics och Failed bookings. NPS har Summary, Clinics, Per week, Scores, Treatments, Booking types och Visit time. Clinic overview har Summary, Clinics, Regions och Needs attention, med varje regel förklarad. Filerna innehåller inga kommentarer, inte heller för den som har Comments, och inga namn på personer eller telefonnummer. Filen skrivs av `src/lib/xlsx.ts` utan något extra paket.
+
+### 4.18 Clinic overview
+
+Överst i menyn, i gruppen Overview. För klinikchefer och landschefer: allt per klinik på ett ställe, med det som sticker ut först och länkar vidare till varje vy. Bara fakta från källorna, aldrig en gissad orsak. Filtren är Clinics, Regions och Period, och sidan har knappen Download Excel (avsnitt 4.17). Den som saknar en av vyerna ser inte den delen, och inte heller den källans signaler.
+
+- **Rutorna:** en per källa, för klinikerna i filtret och med länk till vyn. Availability i dag och de närmaste 14 dagarna: kliniker online av alla, fördelningen Good, Mixed, Low och Not online, kliniker med kort väntetid och tider som inte är online. Online bookings i perioden: nya bokningar med förändringen, per 100 besök och misslyckade. NPS för besöken i perioden: NPS med förändringen i poäng, snittbetyget, svar och detractors. Google Analytics: andelen nya patienter och var de bokade, med perioden och hämtdagen, som andelar.
+- **Needs attention:** kliniker där minst två källor, eller minst tre signaler, visar något, flest först och högst 8 innan "Show all". Signalerna: Availability Low, Not online, inga tider på 14 dagar, lång väntetid och minst 10 tider som inte är online. Bookings nya bokningar ned 30 % eller mer från minst 10, och minst 5 misslyckade. NPS ned minst 5 poäng, och minst 4 detractors. Varje signal visar sin källa.
+- **Every clinic:** en rad per klinik med Availability (status och väntetid), Online bookings (nya med förändringen, per 100 besök och misslyckade), NPS (NPS med förändringen och detractors), Google Analytics (andelen nya patienter) och antalet signaler. Sorterbar, med signalerna först. Ett klick öppnar klinikens sida. Valet Regions ger en rad per region, räknad på regionens alla bokningar och svar, och ett klick på en region filtrerar på den.
+- **Klinikens sida:** signalerna, de fyra rutorna för kliniken, By treatment med tider, nya onlinebokningar och NPS per behandling på samma rad, nya onlinebokningar och NPS per vecka, en jämförelse med regionen och hela marknaden, och för den som har Comments klinikens kommentarer.
+- **Google Analytics per klinik** visas när antalen per klinik har lagts in (avsnitt 6.7). Innan dess säger kolumnen "Not fetched per clinic yet".
 
 ## 5. Regler och beräkningar
 
@@ -554,7 +567,7 @@ Booking statistics och NPS läser oralcare.se:s databas när en sida eller Excel
 - **Läsningen:** varje tabell gås igenom en gång per läsning, med alla grupperingar i samma fråga (`GROUPING SETS`), eftersom `nps_request` är bred och varje genomgång tar tid. Varje fråga körs i en egen skrivskyddad transaktion med 15 sekunders gräns, upp till tre samtidigt. En läsning som misslyckas sparas inte, så nästa sida försöker igen, och misslyckas en läsning i bakgrunden står de förra summorna kvar. Saknas `DATABASE_URL_BOOKING_LOG` visar sidorna "Not connected yet". Går läsningen inte visar de "The booking log could not be read" och loggar bara en felkod.
 - **Kommentarerna** läses varje gång sidan öppnas, för marknaden, perioden och klinikerna på sidan, och skyddas enligt avsnitt 4.16 innan de lämnar servern. De hålls inte i minnet, sparas inte i appens databas, loggas inte och kommer inte med i Excel-filerna.
 - **Klinikerna** kopplas till appens kliniker med Muntras klinik-id. Kliniker som inte finns i appen, till exempel testkliniker, räknas inte.
-- **GA4** sparas i `core.config_version` med nyckeln `ga_bookings`: period, hämtdag och antalen. Den läggs in med `scripts/sql/ga-bookings.sql` i Neons SQL Editor.
+- **GA4** sparas i `core.config_version` med nyckeln `ga_bookings`: period, hämtdag och antalen, och när de har hämtats även nya och befintliga patienter per klinik, med Muntras klinik-id från händelsernas `clinic_id`. Den läggs in med `scripts/sql/ga-bookings.sql` i Neons SQL Editor.
 
 ## 7. Jobb
 
@@ -1151,6 +1164,7 @@ Mot `next build` och `next start` med en testdatabas med påhittad data, och en 
 - **Behörighet:** menyn visar bara användarens vyer, och en länk till en annan vy eller marknad skickar till startsidan. En klinik från en annan marknad ger 404. Ett externt konto når de vyer det har fått, även Availability.
 - **Users:** bjuda in, ändra och ta bort, låst e-post, låst egen roll och dialogen. Comments går bara att bocka i med NPS.
 - **Comments:** syns i menyn, på NPS-sidan och på klinikens sida bara för den som har den. Utan den ger `/{marknad}/nps/comments` startsidan.
+- **Clinic overview:** rutorna, Needs attention, tabellen per klinik och per region, klinikens sida, att en vy användaren saknar inte syns, och startsidan för den som har flera vyer.
 - **Sidorna:** korten, Month ahead, grafen, tabellerna, sortering, filtren (region väljer kliniker, kalendern för Custom period), förklaringarna vid hovring, klinikens sida, Patient vs Muntra, Coming soon, `/`, `/{marknad}` och `/no-access`.
 - **Bannern** när datan är för gammal.
 - **Skärmbilder** av en dialog och en filtermeny som kontroll av avstånden.

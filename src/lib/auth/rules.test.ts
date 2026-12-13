@@ -71,12 +71,18 @@ describe("permissions", () => {
     expect(VIEW_CHOICES.map((v) => v.key).slice(2, 4)).toEqual(["nps", "nps-comments"]);
   });
 
-  it("starts on the first view in menu order, in the chosen market if it is theirs", () => {
+  it("starts on Clinic overview with two of its views, in the chosen market if it is theirs", () => {
     const v = viewer(["nps", "availability"], ["dk", "se"]);
     expect(openMarkets(v)).toEqual(["se", "dk"]);
+    expect(homePath(v)).toBe("/se/overview");
+    expect(homePath(v, "dk")).toBe("/dk/overview");
+    expect(homePath(v, "no")).toBe("/se/overview");
+  });
+
+  it("starts on the first view in menu order with fewer than two of Clinic overview's views", () => {
+    const v = viewer(["tracking-framework", "availability"], ["dk", "se"]);
     expect(homePath(v)).toBe("/se/availability");
     expect(homePath(v, "dk")).toBe("/dk/availability");
-    expect(homePath(v, "no")).toBe("/se/availability");
     expect(homePath(viewer(["nps"], ["no"]))).toBe("/no/nps");
   });
 

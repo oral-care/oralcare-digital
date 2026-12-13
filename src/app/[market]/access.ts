@@ -1,6 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 
-import { canOpenMarket, canOpenView, homePath, isAdmin, type Viewer } from "@/lib/auth/permissions";
+import {
+  canOpenMarket,
+  canOpenOverview,
+  canOpenView,
+  homePath,
+  isAdmin,
+  type Viewer,
+} from "@/lib/auth/permissions";
 import { getViewer } from "@/lib/auth/session";
 import type { ViewKey } from "@/lib/db/schema/auth";
 import { isMarketCode, type MarketCode } from "@/lib/markets";
@@ -28,5 +35,12 @@ export async function requireView(
 export async function requireAdmin(param: string): Promise<{ viewer: Viewer; market: MarketCode }> {
   const access = await requireMarket(param);
   if (!isAdmin(access.viewer)) redirect(homePath(access.viewer, access.market));
+  return access;
+}
+
+/** Clinic overview: at least one of the views it draws on (plan 4.18). */
+export async function requireOverview(param: string): Promise<{ viewer: Viewer; market: MarketCode }> {
+  const access = await requireMarket(param);
+  if (!canOpenOverview(access.viewer)) redirect(homePath(access.viewer, access.market));
   return access;
 }

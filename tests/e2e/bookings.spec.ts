@@ -176,5 +176,5 @@ test("only those with Comments see them, in the menu, on NPS and on a clinic's p
   await expect(viewer.getByRole("heading", { name: "Oral Care Alfa", level: 1 })).toBeVisible();
   await expect(viewer.getByText("number hidden")).toHaveCount(0);
   await viewer.goto("/se/nps/comments");
-  await expect(viewer).toHaveURL(/\/se\/availability$/);
+  await expect(viewer).toHaveURL(/\/se\/overview$/);
 });

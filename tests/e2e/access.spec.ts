@@ -17,7 +17,7 @@ test("the menu shows only the viewer's views, and other links go to the start pa
   }
   for (const path of ["/se/funnel", "/se/booking-statistics", "/se/admin/users", "/no/availability", "/dk"]) {
     await page.goto(path);
-    await expect(page, path).toHaveURL(/\/se\/availability$/);
+    await expect(page, path).toHaveURL(/\/se\/overview$/);
   }
 });
 
@@ -32,14 +32,21 @@ test("a Coming soon module shows its name and that it is being built", async ({ 
 test("an address outside the group reaches all the views it was given", async ({ browser }) => {
   const page = await signedInPage(browser, "agency");
   await page.goto("/");
-  await expect(page).toHaveURL(/\/se\/availability$/);
-  for (const name of ["Clinics", "NPS", "Online bookings", "Failed bookings", "Tracking Framework"]) {
+  await expect(page).toHaveURL(/\/se\/overview$/);
+  for (const name of [
+    "Clinic overview",
+    "Clinics",
+    "NPS",
+    "Online bookings",
+    "Failed bookings",
+    "Tracking Framework",
+  ]) {
     await expect(page.getByRole("link", { name, exact: true }).first()).toBeVisible();
   }
   await page.goto("/se/tracking-framework");
   await expect(page).toHaveURL(/\/se\/tracking-framework$/);
   await page.goto("/no/availability");
-  await expect(page).toHaveURL(/\/se\/availability$/);
+  await expect(page).toHaveURL(/\/se\/overview$/);
 });
 
 test("the market switcher shows markets without access as locked", async ({ browser }) => {
@@ -59,8 +66,8 @@ test("an unknown page answers 404 with a way back", async ({ browser }) => {
 test("/ and /{market} go to the start page", async ({ browser }) => {
   const page = await signedInPage(browser, "admin");
   await page.goto("/");
-  await expect(page).toHaveURL(/\/se\/availability$/);
+  await expect(page).toHaveURL(/\/se\/overview$/);
   await page.goto("/dk");
-  await expect(page).toHaveURL(/\/dk\/availability$/);
+  await expect(page).toHaveURL(/\/dk\/overview$/);
   await expect(page.getByText("No data for Denmark yet")).toBeVisible();
 });
