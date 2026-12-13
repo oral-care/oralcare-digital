@@ -217,8 +217,7 @@
     "dataUpdatedOn": "Data updated {date} at {time}",
     "noDataYet": "No data yet for {market}",
     "signOut": "Sign out",
-    "menu": "Menu",
-    "loading": "Loading the page"
+    "menu": "Menu"
   },
   "banner": {
     "stale": "Data is not up to date. Last updated {time}.",
@@ -597,13 +596,13 @@
     },
     "summary": {
       "title": "Summary",
-      "made": "From {from} to {to}, patients made {created} new bookings online at {clinics, plural, one {# clinic} other {# clinics}}{change}.",
+      "made": "From {from} to {to}, patients made <b>{created} new bookings</b> online at <b>{clinics, plural, one {# clinic} other {# clinics}}</b>{change}.",
       "more": ", {change}% more than in the period before",
       "fewer": ", {change}% fewer than in the period before",
       "same": ", as many as in the period before",
-      "top": "The clinic with the most is {clinic}, with {count}.",
-      "changed": "Patients also rescheduled {rescheduled} and cancelled {cancelled} bookings online.",
-      "failed": "{count} new bookings failed because Muntra said no, most at {clinics}."
+      "top": "The clinic with the most is <b>{clinic}</b>, with <b>{count}</b>.",
+      "changed": "Patients also rescheduled <b>{rescheduled}</b> and cancelled <b>{cancelled}</b> bookings online.",
+      "failed": "<b>{count} new bookings failed</b> because Muntra said no, most at {clinics}."
     },
     "online": {
       "title": "Online bookings and visits",

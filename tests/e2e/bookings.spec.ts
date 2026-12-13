@@ -17,6 +17,8 @@ test("Online bookings shows the period's cards, summary, treatments and Google A
   // The last 30 days: 30 x 4 new bookings, 30 reschedules, 30 cancellations and 30 x 2 failures.
   await expect(page.getByText(/^120\s*bookings$/)).toBeVisible();
   await expect(page.getByText(/^60\s*attempts$/)).toBeVisible();
+  // The summary's figures are bold, as in Month ahead.
+  await expect(page.locator("strong", { hasText: /^120 new bookings$/ })).toBeVisible();
   await expect(page.getByText("In development:")).toBeVisible();
   await expect(page.getByText("Basundersökning").first()).toBeVisible();
   await page.getByRole("button", { name: "Muntra booking types" }).click();

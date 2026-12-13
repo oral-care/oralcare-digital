@@ -8,7 +8,6 @@ import { Section } from "@/components/availability/section";
 import { StatCard, StatGrid } from "@/components/availability/stat-card";
 import { HeaderTip } from "@/components/data-table/header-tip";
 import { CELL, NUM, PlainHeader, Table } from "@/components/data-table/table";
-import { WhileLoading } from "@/components/layout/while-loading";
 import { filterSearch, withFilters, type SearchParams } from "@/lib/availability/filters";
 import { registry } from "@/lib/bookings/data/load";
 import { bookingsByClinic, per100, visitsByClinic, type BookingCounts } from "@/lib/bookings/figures";
@@ -35,14 +34,10 @@ export default async function BookingClinic({
 }) {
   const { market: param, clinicId } = await params;
   const { market } = await requireView(param, "booking-statistics");
-  // Before the grey shapes, so a clinic from another market answers 404.
+  // Before the slow read, so a clinic from another market answers 404 at once.
   const reg = await registry(market, "booking-statistics");
   if (reg && !reg.clinics.some((c) => String(c.id) === clinicId)) notFound();
-  return (
-    <WhileLoading>
-      <Content market={market} clinicId={clinicId} searchParams={searchParams} />
-    </WhileLoading>
-  );
+  return <Content market={market} clinicId={clinicId} searchParams={searchParams} />;
 }
 
 async function Content({

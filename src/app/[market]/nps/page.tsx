@@ -3,7 +3,6 @@ import { getTranslations } from "next-intl/server";
 
 import { Section } from "@/components/availability/section";
 import { StatCard, StatGrid } from "@/components/availability/stat-card";
-import { WhileLoading } from "@/components/layout/while-loading";
 import { NpsTreatments, NpsTrend } from "@/components/nps/client";
 import { Funnel, Hero, RankList, Scores, Speed, WhenRows, type RankRow } from "@/components/nps/parts";
 import type { SearchParams } from "@/lib/availability/filters";
@@ -42,11 +41,7 @@ export default async function NpsOverview({
   searchParams: Promise<SearchParams>;
 }) {
   const { market } = await requireView((await params).market, "nps");
-  return (
-    <WhileLoading>
-      <Content market={market} searchParams={searchParams} />
-    </WhileLoading>
-  );
+  return <Content market={market} searchParams={searchParams} />;
 }
 
 async function Content({

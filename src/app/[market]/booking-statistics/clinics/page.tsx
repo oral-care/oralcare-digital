@@ -7,7 +7,6 @@ import { ChangeText } from "@/components/bookings/parts";
 import { ClickRow } from "@/components/data-table/click-row";
 import { HeaderTip } from "@/components/data-table/header-tip";
 import { CELL, NUM, PlainHeader, SortHeader, Table } from "@/components/data-table/table";
-import { WhileLoading } from "@/components/layout/while-loading";
 import { filterSearch, type SearchParams } from "@/lib/availability/filters";
 import { bookingsByClinic, per100, visitsByClinic } from "@/lib/bookings/figures";
 import type { MarketCode } from "@/lib/markets";
@@ -33,11 +32,7 @@ export default async function BookingClinics({
   searchParams: Promise<SearchParams>;
 }) {
   const { market } = await requireView((await params).market, "booking-statistics");
-  return (
-    <WhileLoading>
-      <Content market={market} searchParams={searchParams} />
-    </WhileLoading>
-  );
+  return <Content market={market} searchParams={searchParams} />;
 }
 
 async function Content({

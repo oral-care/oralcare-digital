@@ -5,7 +5,6 @@ import { Section } from "@/components/availability/section";
 import { StatCard, StatGrid } from "@/components/availability/stat-card";
 import { FailedChart, FailedList, type FailedDay } from "@/components/bookings/failed";
 import { InfoLine } from "@/components/bookings/parts";
-import { WhileLoading } from "@/components/layout/while-loading";
 import type { SearchParams } from "@/lib/availability/filters";
 import { failuresIn, type FailureKind } from "@/lib/bookings/figures";
 import type { MarketCode } from "@/lib/markets";
@@ -31,11 +30,7 @@ export default async function FailedBookings({
   searchParams: Promise<SearchParams>;
 }) {
   const { market } = await requireView((await params).market, "booking-statistics");
-  return (
-    <WhileLoading>
-      <Content market={market} searchParams={searchParams} />
-    </WhileLoading>
-  );
+  return <Content market={market} searchParams={searchParams} />;
 }
 
 async function Content({

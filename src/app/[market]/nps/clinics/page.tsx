@@ -7,7 +7,6 @@ import { ChangeText } from "@/components/bookings/parts";
 import { ClickRow } from "@/components/data-table/click-row";
 import { HeaderTip } from "@/components/data-table/header-tip";
 import { CELL, NUM, PlainHeader, SortHeader, Table } from "@/components/data-table/table";
-import { WhileLoading } from "@/components/layout/while-loading";
 import { NpsBar } from "@/components/nps/parts";
 import { filterSearch, type SearchParams } from "@/lib/availability/filters";
 import type { MarketCode } from "@/lib/markets";
@@ -35,11 +34,7 @@ export default async function NpsClinics({
   searchParams: Promise<SearchParams>;
 }) {
   const { market } = await requireView((await params).market, "nps");
-  return (
-    <WhileLoading>
-      <Content market={market} searchParams={searchParams} />
-    </WhileLoading>
-  );
+  return <Content market={market} searchParams={searchParams} />;
 }
 
 async function Content({
