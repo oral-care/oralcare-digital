@@ -8,6 +8,7 @@ import { BookingHeat } from "@/components/bookings/heat";
 import { GaPanels, WeekShareChart } from "@/components/bookings/panels";
 import { InfoLine } from "@/components/bookings/parts";
 import { BookingTreatments } from "@/components/bookings/treatments";
+import { WhileLoading } from "@/components/layout/while-loading";
 import type { SearchParams } from "@/lib/availability/filters";
 import { gaBookings } from "@/lib/bookings/data/load";
 import {
@@ -22,6 +23,7 @@ import {
   visitsByClinic,
   weekStart,
 } from "@/lib/bookings/figures";
+import type { MarketCode } from "@/lib/markets";
 import { shortDate } from "@/lib/time";
 
 import { requireView } from "../access";
@@ -42,6 +44,20 @@ export default async function OnlineBookings({
   searchParams: Promise<SearchParams>;
 }) {
   const { market } = await requireView((await params).market, "booking-statistics");
+  return (
+    <WhileLoading>
+      <Content market={market} searchParams={searchParams} />
+    </WhileLoading>
+  );
+}
+
+async function Content({
+  market,
+  searchParams,
+}: {
+  market: MarketCode;
+  searchParams: Promise<SearchParams>;
+}) {
   const t = await getTranslations("bookings");
   const title = t("pages.overview");
   const loaded = await loadBookingsPage(market, title, await searchParams);

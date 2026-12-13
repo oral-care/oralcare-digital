@@ -3,10 +3,12 @@ import { getTranslations } from "next-intl/server";
 
 import { Section } from "@/components/availability/section";
 import { StatCard, StatGrid } from "@/components/availability/stat-card";
+import { WhileLoading } from "@/components/layout/while-loading";
 import { NpsTreatments, NpsTrend } from "@/components/nps/client";
 import { Funnel, Hero, RankList, Scores, Speed, WhenRows, type RankRow } from "@/components/nps/parts";
 import type { SearchParams } from "@/lib/availability/filters";
 import { weekStart } from "@/lib/bookings/figures";
+import type { MarketCode } from "@/lib/markets";
 import {
   average,
   FEW_ANSWERS,
@@ -40,6 +42,20 @@ export default async function NpsOverview({
   searchParams: Promise<SearchParams>;
 }) {
   const { market } = await requireView((await params).market, "nps");
+  return (
+    <WhileLoading>
+      <Content market={market} searchParams={searchParams} />
+    </WhileLoading>
+  );
+}
+
+async function Content({
+  market,
+  searchParams,
+}: {
+  market: MarketCode;
+  searchParams: Promise<SearchParams>;
+}) {
   const t = await getTranslations("nps");
   const title = t("pages.overview");
   const loaded = await loadNpsPage(market, title, await searchParams);

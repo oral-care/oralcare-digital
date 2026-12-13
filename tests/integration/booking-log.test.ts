@@ -2,7 +2,7 @@ import { Client, Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
 import { readBookings, readNps } from "@/lib/bookings/data/source";
-import { readBookingLog } from "@/lib/db/booking-log";
+import { bookingLogQuery, readBookingLog } from "@/lib/db/booking-log";
 import { bookingTotals, failuresIn } from "@/lib/bookings/figures";
 import { addDays } from "@/lib/time";
 import { average, nps, npsTotals } from "@/lib/nps/figures";
@@ -48,7 +48,7 @@ const STOCKHOLM = "Europe/Stockholm";
 
 describe("the booking log", () => {
   it("counts per day and clinic for the market only, and skips SMS errors", async () => {
-    const source = await readBookingLog(pool, (db) => readBookings(db, "se", STOCKHOLM));
+    const source = await readBookings(bookingLogQuery(pool), "se", STOCKHOLM);
     const days = [...new Set(source.days.map((d) => d.day))].sort();
     expect(days).toHaveLength(40);
     const last = days.at(-1)!;
@@ -67,7 +67,7 @@ describe("the booking log", () => {
   });
 
   it("lists every failed attempt with its time, clinic, kind and code, newest first", async () => {
-    const source = await readBookingLog(pool, (db) => readBookings(db, "se", STOCKHOLM));
+    const source = await readBookings(bookingLogQuery(pool), "se", STOCKHOLM);
     const today = [...source.failures].sort((a, b) => (a.day < b.day ? 1 : -1))[0]!.day;
     const failures = failuresIn(source.failures, { from: today, to: today }, new Set(["9000", "9002"]));
     expect(failures.map((f) => [f.clinic, f.kind, f.code])).toEqual([
@@ -80,14 +80,14 @@ describe("the booking log", () => {
   });
 
   it("gives booking types their names from the visit list", async () => {
-    const source = await readBookingLog(pool, (db) => readBookings(db, "se", STOCKHOLM));
+    const source = await readBookings(bookingLogQuery(pool), "se", STOCKHOLM);
     const labels = new Set(source.types.map((t) => `${t.typeId} ${t.label}`));
     expect(labels).toContain("9000-bookingtype-59 Hygienistbesök");
     expect(labels).toContain("default-procedure-1 Basundersökning av tandläkare");
   });
 
   it("counts visits, answers and scores per day of the visit", async () => {
-    const source = await readBookingLog(pool, (db) => readNps(db, "se", STOCKHOLM));
+    const source = await readNps(bookingLogQuery(pool), "se", STOCKHOLM);
     const days = [...new Set(source.days.map((d) => d.day))].sort();
     expect(days).toHaveLength(39);
     const total = npsTotals(source.days, { from: days[0]!, to: days.at(-1)! }, new Set(["9000", "9001"]));
@@ -103,6 +103,12 @@ describe("the booking log", () => {
     await expect(
       readBookingLog(pool, (db) =>
         db.query("INSERT INTO event_log (occurred_at, event_type, outcome) VALUES (now(), 'x', 'y')"),
+      ),
+    ).rejects.toMatchObject({ code: expect.stringMatching(/^(25006|42501)$/) });
+    await expect(
+      bookingLogQuery(pool)(
+        "INSERT INTO event_log (occurred_at, event_type, outcome) VALUES (now(), 'x', 'y')",
+        [],
       ),
     ).rejects.toMatchObject({ code: expect.stringMatching(/^(25006|42501)$/) });
   });

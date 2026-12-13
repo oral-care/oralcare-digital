@@ -119,7 +119,7 @@ export function bookingWorkbook(input: {
           "Google Analytics is fetched automatically when Oral Care Database is in place, planned for Q1 2027.",
         ],
         ["New bookings", "Made online on oralcare.se and confirmed by Muntra"],
-        ["Rescheduled and Cancelled", "Done online, also for bookings first made by phone"],
+        ["Rescheduled and Cancelled", "Done online on oralcare.se and confirmed by Muntra"],
         ["Failed", "Muntra said no to the attempt. The treatment is not logged for failed attempts."],
         [
           "Per 100 visits",

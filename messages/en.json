@@ -217,7 +217,8 @@
     "dataUpdatedOn": "Data updated {date} at {time}",
     "noDataYet": "No data yet for {market}",
     "signOut": "Sign out",
-    "menu": "Menu"
+    "menu": "Menu",
+    "loading": "Loading the page"
   },
   "banner": {
     "stale": "Data is not up to date. Last updated {time}.",
@@ -558,12 +559,12 @@
       "rescheduled": {
         "label": "Rescheduled",
         "unit": "bookings",
-        "note": "Rescheduled online, also bookings made by phone."
+        "note": "Rescheduled online and confirmed by Muntra."
       },
       "cancelled": {
         "label": "Cancelled",
         "unit": "bookings",
-        "note": "Cancelled online, also bookings made by phone."
+        "note": "Cancelled online and confirmed by Muntra."
       },
       "failed": {
         "label": "Failed bookings",
@@ -679,6 +680,8 @@
       "cancelled": "Cancelled",
       "failed": "Failed",
       "tips": {
+        "clinic": "Click a row to open the clinic's page.",
+        "region": "The region the clinic belongs to.",
         "created": "New bookings made online and confirmed by Muntra in the period, with the change from the period before.",
         "per100": "New online bookings per 100 of the clinic's visits in Muntra in the period.",
         "rescheduled": "Bookings rescheduled online in the period.",
@@ -695,6 +698,12 @@
       "comparedSub": "The clinic's figures for each period.",
       "before": "Period before",
       "since": "Since {first}",
+      "tips": {
+        "before": "{from} to {to}, as many days as the chosen period, just before it.",
+        "noBefore": "The booking log starts on {first}, so there is nothing before to compare with.",
+        "period": "The chosen period, {from} to {to}.",
+        "since": "Every day from {first}, when the booking log starts, to {today}."
+      },
       "rows": {
         "created": "New bookings",
         "rescheduled": "Rescheduled",
@@ -754,6 +763,14 @@
         "kind": "Kind",
         "treatment": "Treatment",
         "reason": "Reason"
+      },
+      "tips": {
+        "date": "The day of the attempt.",
+        "time": "The time of the attempt.",
+        "clinic": "The clinic the attempt was for.",
+        "kind": "New booking, reschedule or cancellation.",
+        "treatment": "Not logged for failed attempts yet.",
+        "reason": "What Muntra answered, with its code."
       },
       "notLogged": "Not logged",
       "reason422": "Muntra said no (422)",
@@ -912,6 +929,8 @@
       "few": "Few answers",
       "noData": "No data",
       "tips": {
+        "clinic": "Click a row to open the clinic's page.",
+        "scores": "The shares who gave 9 to 10, 7 to 8 and 0 to 6, from left to right.",
         "average": "The average score from 0 to 10 in the period.",
         "nps": "Share of 9 and 10 minus share of 0 to 6, from -100 to 100, with the change from the period before.",
         "answers": "Patients who answered with a score.",
@@ -926,6 +945,13 @@
       "before": "Period before",
       "since": "Since {first}",
       "market": "All clinics, the period",
+      "tips": {
+        "before": "Visits {from} to {to}, as many days as the chosen period, just before it.",
+        "noBefore": "The answers start on {first}, so there is nothing before to compare with.",
+        "period": "Visits in the chosen period, {from} to {to}.",
+        "since": "Every visit from {first}, when the answers start, to {today}.",
+        "market": "All clinics in the market together, in the chosen period."
+      },
       "rows": {
         "average": "Average score",
         "nps": "NPS",

@@ -5,9 +5,12 @@ import Link from "next/link";
 
 import { ChangeText } from "@/components/bookings/parts";
 import { ClickRow } from "@/components/data-table/click-row";
+import { HeaderTip } from "@/components/data-table/header-tip";
 import { CELL, NUM, PlainHeader, SortHeader, Table } from "@/components/data-table/table";
+import { WhileLoading } from "@/components/layout/while-loading";
 import { NpsBar } from "@/components/nps/parts";
 import { filterSearch, type SearchParams } from "@/lib/availability/filters";
+import type { MarketCode } from "@/lib/markets";
 import { average, FEW_ANSWERS, nps, npsByClinic, responseRate } from "@/lib/nps/figures";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +35,20 @@ export default async function NpsClinics({
   searchParams: Promise<SearchParams>;
 }) {
   const { market } = await requireView((await params).market, "nps");
+  return (
+    <WhileLoading>
+      <Content market={market} searchParams={searchParams} />
+    </WhileLoading>
+  );
+}
+
+async function Content({
+  market,
+  searchParams,
+}: {
+  market: MarketCode;
+  searchParams: Promise<SearchParams>;
+}) {
   const t = await getTranslations("nps");
   const title = t("pages.clinics");
   const query = await searchParams;
@@ -91,7 +108,7 @@ export default async function NpsClinics({
             <tr>
               <SortHeader
                 label={t("table.clinic")}
-                tip={t("table.clinic")}
+                tip={t("table.tips.clinic")}
                 href={sortHref("name")}
                 state={state("name")}
               />
@@ -105,7 +122,7 @@ export default async function NpsClinics({
                   numeric
                 />
               ))}
-              <PlainHeader>{t("table.scores")}</PlainHeader>
+              <HeaderTip label={t("table.scores")} tip={t("table.tips.scores")} />
               <SortHeader
                 label={t("table.detractors")}
                 tip={t("table.tips.detractors")}
