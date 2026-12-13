@@ -77,11 +77,14 @@ export async function seedBookingLog(client: Client, days = 40): Promise<void> {
        (current_date + time '10:00', 'booking.create', 'success', 'no', '9000', '{"booking_type_id": "default-procedure-1"}')`,
   );
   // Visits: 20 a day at 9000 and 10 at 9001. At 9000 half get the SMS, and of
-  // those every other answers: scores 10, 10, 9, 8 and 3 in turn.
+  // those every other answers: scores 10, 10, 9, 8 and 3 in turn. Most answers
+  // are the score alone, as in the real database; three write more, and the 3
+  // gets the follow-up and replies an hour later. The texts carry a phone
+  // number and an e-mail address that must never be shown.
   await client.query(
     `INSERT INTO nps_request (status, country, booking_id, start_at, end_at, clinic_epr_id, clinic_name,
        caregiver_name, type_id, type_label, phone_hash, message_id, sent_at, error_code, response_at, score,
-       response_body, followup_kind)
+       response_body, followup_kind, feedback_body, feedback_at)
      SELECT
        CASE WHEN n % 2 = 1 THEN 'skipped' WHEN n % 4 = 0 THEN 'responded' ELSE 'sent' END,
        'se', c || '-' || d::date || '-' || n, d::date + time '09:00' + n * interval '15 minutes',
@@ -93,9 +96,12 @@ export async function seedBookingLog(client: Client, days = 40): Promise<void> {
        CASE WHEN n % 2 = 1 THEN (CASE WHEN n % 5 = 0 THEN 'no_phone' ELSE 'suppressed_recent' END) END,
        CASE WHEN n % 4 = 0 THEN d::date + time '16:10' END,
        CASE WHEN n % 4 = 0 THEN (ARRAY[10, 10, 9, 8, 3])[(n / 4) % 5 + 1] END,
-       CASE WHEN n % 4 = 0 THEN 'A made-up comment' END,
+       CASE WHEN n % 4 = 0 THEN (ARRAY['10', '10 Trevlig personal och kort väntetid', '9',
+         '8. Bra, men svårt att hitta parkering', '3 Fick vänta 40 minuter. Ring mig på 070-123 45 67'])[(n / 4) % 5 + 1] END,
        CASE WHEN n % 4 = 0 AND (ARRAY[10, 10, 9, 8, 3])[(n / 4) % 5 + 1] >= 9 THEN 'promoter'
-            WHEN n % 4 = 0 AND (ARRAY[10, 10, 9, 8, 3])[(n / 4) % 5 + 1] <= 6 THEN 'detractor' END
+            WHEN n % 4 = 0 AND (ARRAY[10, 10, 9, 8, 3])[(n / 4) % 5 + 1] <= 6 THEN 'detractor' END,
+       CASE WHEN n = 16 THEN 'Mejla mig hellre på patient@example.com' END,
+       CASE WHEN n = 16 THEN d::date + time '17:10' END
      FROM generate_series(current_date - ($1::int - 1), current_date - 1, interval '1 day') d,
           (VALUES ('9000', 20), ('9001', 10)) AS cl(c, visits),
           generate_series(0, 19) n

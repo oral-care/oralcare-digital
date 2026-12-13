@@ -10,14 +10,18 @@ import type {
   FailureKind,
   VisitDay,
 } from "@/lib/bookings/figures";
+import { NO_TYPE, treatmentGroup } from "@/lib/bookings/groups";
 import type { BookingLogQuery } from "@/lib/db/booking-log";
+import { answerText, hideContacts, replyText, type Comment } from "@/lib/nps/comments";
 import type { NpsCounts, NpsDay, NpsHourDay, NpsScoreDay, NpsTypeDay } from "@/lib/nps/figures";
 
 // The reads from oralcare.se's database (plan 6.7): only counts per day and
 // clinic, per booking type and per hour, and the failed attempts with their
 // time, clinic, kind and Muntra's code. Days and hours are in the market's time
-// zone. The columns with names, phone numbers, comments and patient ids are
-// never read. The queries run at the same time, each on its own connection.
+// zone. The columns with names, phone numbers and patient ids are never read.
+// The comments are read only by readComments, for those with Comments, and
+// leave this module with numbers and addresses hidden. The queries run at the
+// same time, each on its own connection.
 
 const count = z.coerce.number().int().nonnegative();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -299,4 +303,60 @@ function median(sorted: { m: number; n: number }[]): number | null {
   };
   const middle = (total - 1) / 2;
   return Math.round((at(Math.floor(middle)) + at(Math.ceil(middle))) / 2);
+}
+
+const commentRow = z.object({
+  day,
+  clinic,
+  label: z.string().nullable(),
+  score: z.coerce.number().int().min(0).max(10).nullable(),
+  answer: z.string().nullable(),
+  answered_at: z.string(),
+  reply: z.string().nullable(),
+  reply_day: day.nullable(),
+});
+
+/**
+ * What patients wrote (plan 4.16 and 6.7) about visits from `from` to `to` at
+ * the given clinics: the text beyond the score and the reply to the follow-up,
+ * newest first. Numbers and addresses are hidden here, before anything is
+ * returned, and the texts are never kept, saved or logged.
+ */
+export async function readComments(
+  query: BookingLogQuery,
+  market: string,
+  timeZone: string,
+  from: string,
+  to: string,
+  clinics: string[],
+): Promise<Comment[]> {
+  const rows = await query(
+    `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, type_label AS label, score,
+            response_body AS answer, to_char(response_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS answered_at,
+            feedback_body AS reply, ${DAY("feedback_at")} AS reply_day
+     FROM nps_request
+     WHERE country = $2 AND response_at IS NOT NULL
+       AND start_at >= ($3::date)::timestamp AT TIME ZONE $1 AND start_at < ($4::date + 1)::timestamp AT TIME ZONE $1
+       AND clinic_epr_id = ANY($5::text[])
+       AND (response_body IS NOT NULL OR feedback_body IS NOT NULL)
+     ORDER BY response_at DESC`,
+    [timeZone, market, from, to, clinics],
+  );
+  const comments: Comment[] = [];
+  for (const r of rows) {
+    const x = commentRow.parse(r);
+    const text = answerText(x.answer, x.score);
+    const reply = replyText(x.reply);
+    if (text === null && reply === null) continue;
+    comments.push({
+      day: x.day,
+      clinic: x.clinic,
+      treatment: treatmentGroup(x.label, null, NO_TYPE),
+      score: x.score,
+      answeredAt: x.answered_at,
+      text: text === null ? null : hideContacts(text),
+      reply: reply === null ? null : { day: x.reply_day ?? x.day, text: hideContacts(reply) },
+    });
+  }
+  return comments;
 }

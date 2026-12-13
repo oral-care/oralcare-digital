@@ -14,9 +14,11 @@ export type IconName =
   | "Target"
   | "Activity"
   | "Users"
-  | "TriangleAlert";
+  | "TriangleAlert"
+  | "MessageSquareText";
 
-export type MenuItem = { name: string; icon: IconName; path: string };
+/** A link in the menu. `view` is a view the page needs besides its module's. */
+export type MenuItem = { name: string; icon: IconName; path: string; view?: ViewKey };
 
 export type Module = {
   key: ViewKey;
@@ -63,6 +65,7 @@ export const MODULES: readonly Module[] = [
     pages: [
       { name: "NPS", icon: "Smile", path: "nps" },
       { name: "Clinics", icon: "Hospital", path: "nps/clinics" },
+      { name: "Comments", icon: "MessageSquareText", path: "nps/comments", view: "nps-comments" },
     ],
   },
   ...(
@@ -80,6 +83,19 @@ export const MODULES: readonly Module[] = [
     pages: [{ name, icon, path: key }],
   })),
 ];
+
+/**
+ * Views inside a module, with their own tick in Users right after the module's
+ * (plan 3.3): Comments under NPS. They need the module's view too.
+ */
+export const SUB_VIEWS: readonly { key: ViewKey; parent: ViewKey; name: string }[] = [
+  { key: "nps-comments", parent: "nps", name: "Comments" },
+];
+
+/** Every view in the order of the ticks in Users. */
+export const VIEW_CHOICES: readonly { key: ViewKey; name: string; parent?: ViewKey }[] = MODULES.flatMap(
+  (m) => [{ key: m.key, name: m.name }, ...SUB_VIEWS.filter((v) => v.parent === m.key)],
+);
 
 export const USERS_PAGE: MenuItem = { name: "Users", icon: "Users", path: "admin/users" };
 

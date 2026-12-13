@@ -10,10 +10,11 @@ import { appPool } from "@/lib/db/app";
 import { bookingLogPool, bookingLogQuery, type BookingLogQuery } from "@/lib/db/booking-log";
 import type { ViewKey } from "@/lib/db/schema/auth";
 import { marketByCode, type MarketCode } from "@/lib/markets";
+import type { Comment } from "@/lib/nps/comments";
 import { memory } from "@/lib/remember";
 import { zonedDay } from "@/lib/time";
 
-import { readBookings, readNps, type BookingSource, type NpsSource } from "./source";
+import { readBookings, readComments, readNps, type BookingSource, type NpsSource } from "./source";
 
 // What Booking statistics and NPS need (plan 4.15, 4.16 and 6.7): the market's
 // clinics with their Muntra id and region, and the counts read from
@@ -21,7 +22,8 @@ import { readBookings, readNps, type BookingSource, type NpsSource } from "./sou
 // view itself, once per request. The counts are kept in memory per market
 // (plan 6.7): for five minutes as they are, and up to an hour as the answer
 // while they are read again in the background, so moving between pages,
-// filters and periods seldom waits for oralcare.se's database.
+// filters and periods seldom waits for oralcare.se's database. The comments
+// are read each time and never kept.
 
 export type BookingClinic = { id: number; name: string; region: string; epr: string | null };
 export type Registry = {
@@ -77,10 +79,11 @@ export type Loaded<T> =
 
 const remember = memory(5 * 60_000, 60 * 60_000, waitUntil);
 
+/** `key` names what is kept in memory; null reads every time. */
 async function load<T>(
   market: MarketCode,
   view: ViewKey,
-  key: string,
+  key: string | null,
   read: (query: BookingLogQuery, registry: Registry) => Promise<T>,
 ): Promise<Loaded<T>> {
   const reg = await registry(market, view);
@@ -88,7 +91,10 @@ async function load<T>(
   const pool = bookingLogPool();
   if (!pool) return { kind: "not-connected", registry: reg };
   try {
-    const source = await remember(`${key}:${market}`, () => read(bookingLogQuery(pool), reg));
+    const source =
+      key === null
+        ? await read(bookingLogQuery(pool), reg)
+        : await remember(`${key}:${market}`, () => read(bookingLogQuery(pool), reg));
     return { kind: "ok", registry: reg, source };
   } catch (error) {
     // Only a code is logged, never the source's message (plan 12).
@@ -106,6 +112,20 @@ export const bookingData = cache((market: MarketCode): Promise<Loaded<BookingSou
 
 export const npsData = cache((market: MarketCode): Promise<Loaded<NpsSource>> =>
   load(market, "nps", "nps", (query, reg) => readNps(query, reg.market, reg.timeZone)),
+);
+
+/**
+ * What patients wrote about visits from `from` to `to` at the given clinics'
+ * Muntra ids (plan 4.16), for those with Comments. Only clinics in the market
+ * are read.
+ */
+export const commentsData = cache(
+  (market: MarketCode, from: string, to: string, clinics: string): Promise<Loaded<Comment[]>> =>
+    load(market, "nps-comments", null, (query, reg) => {
+      const known = new Set(reg.clinics.flatMap((c) => (c.epr ? [c.epr] : [])));
+      const chosen = clinics.split(",").filter((c) => known.has(c));
+      return readComments(query, reg.market, reg.timeZone, from, to, chosen);
+    }),
 );
 
 export const gaBookings = cache(async (): Promise<GaBookings | null> => {

@@ -24,11 +24,13 @@ export const auth = pgSchema("auth");
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
 
-// The view keys, the same as in the addresses (plan 3.3).
+// The view keys, the same as in the addresses (plan 3.3). nps-comments is
+// Comments under NPS, which needs NPS as well.
 export const VIEW_KEYS = [
   "availability",
   "booking-statistics",
   "nps",
+  "nps-comments",
   "funnel",
   "tracking-framework",
   "monitoring",

@@ -471,6 +471,7 @@
       "email": "Enter a valid work e-mail address.",
       "taken": "This address already has an account or an invitation.",
       "views": "Choose at least one view.",
+      "subView": "Comments can only be ticked together with NPS.",
       "markets": "Choose at least one market.",
       "role": "Choose a role.",
       "ownRole": "You can't change your own role.",
@@ -794,12 +795,14 @@
     "download": "Download Excel",
     "pages": {
       "overview": "NPS",
-      "clinics": "Clinics"
+      "clinics": "Clinics",
+      "comments": "Comments"
     },
     "lead": {
       "overview": "How patients rate their visit, from the SMS they get after it.",
       "clinics": "Every clinic's NPS, with its own page.",
-      "clinic": "{region} region. NPS from the SMS after the visit."
+      "clinic": "{region} region. NPS from the SMS after the visit.",
+      "comments": "What patients write when they answer the SMS, and when they reply to the follow-up."
     },
     "period": {
       "compared": "Visits {from} to {to}. Compared with {prevFrom} to {prevTo}.",
@@ -960,6 +963,70 @@
         "passives": "7 to 8",
         "detractors": "0 to 6",
         "visits": "Visits"
+      }
+    },
+    "comments": {
+      "cards": {
+        "comments": {
+          "label": "Comments",
+          "unit": "comments",
+          "note": "{share}% of the patients who answered also wrote something.",
+          "none": "No patient wrote anything."
+        },
+        "detractors": {
+          "label": "From detractors",
+          "unit": "comments",
+          "note": "{count} of the {detractors} who scored 0 to 6 wrote something.",
+          "none": "Nobody scored 0 to 6."
+        },
+        "replies": {
+          "label": "Follow-up replies",
+          "unit": "replies",
+          "note": "{count} of the {followups} who got a follow-up SMS wrote back.",
+          "none": "Nobody got a follow-up SMS."
+        },
+        "clinics": {
+          "label": "Clinics",
+          "unit": "of {total} clinics",
+          "note": "With at least one comment."
+        }
+      },
+      "listTitle": "Every comment",
+      "listSub": "Visits {from} to {to}.",
+      "scores": {
+        "label": "Score",
+        "all": "All",
+        "lo": "0 to 6",
+        "mid": "7 to 8",
+        "hi": "9 to 10"
+      },
+      "kinds": {
+        "label": "Comments and replies",
+        "all": "Answers and replies",
+        "reply": "With a follow-up reply"
+      },
+      "search": "Search the comments",
+      "count": "{count, plural, one {# comment} other {# comments}}, newest first.",
+      "none": "No comments match.",
+      "score": "Score {score}",
+      "noScore": "Answered without a score",
+      "noScoreShort": "n/a",
+      "visit": "Visit {day}",
+      "reply": "Reply to the follow-up, {day}",
+      "hidden": {
+        "number": "number hidden",
+        "email": "e-mail hidden"
+      },
+      "more": "Show {count} more",
+      "latest": {
+        "title": "What patients write",
+        "sub": "The latest from patients who scored 0 to 6, visits {from} to {to}.",
+        "all": "See all {count, plural, one {# comment} other {# comments}}",
+        "none": "No patient who scored 0 to 6 wrote anything in the period."
+      },
+      "clinic": {
+        "title": "Comments",
+        "sub": "What the clinic's patients wrote, visits {from} to {to}."
       }
     }
   }

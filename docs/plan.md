@@ -25,7 +25,7 @@ Det här dokumentet beskriver exakt allt appen ska göra: sidor, regler, insamli
 - **Insamlingen:** mäter varannan timme kl 06-22 svensk tid och sparar allt över tid, eftersom historik inte kan tas fram i efterhand.
 - **Inloggning** med engångskod via mejl, och användare med vyer, marknader och roll.
 - **Modulen Booking statistics:** bokningar som patienterna gör, flyttar och avbokar på oralcare.se, de som Muntra säger nej till, nya patienter och kanal (avsnitt 4.15).
-- **Modulen NPS:** hur patienterna betygsätter besöket i sms:et efteråt (avsnitt 4.16).
+- **Modulen NPS:** hur patienterna betygsätter besöket i sms:et efteråt, och vad de skriver, för den som har Comments (avsnitt 4.16).
 - **Coming soon-sidor** för Funnel, Tracking Framework och Monitoring, så att menyn och behörigheterna per vy fungerar från start.
 - **Fyra mejl:** inloggningskod, inbjudan, larm och daglig sammanfattning.
 - **Drift:** nu Vercel Hobby och ett publikt repo, efter bytet Vercel Pro och GitHub Team. Neon Free och Resend Free i båda faserna.
@@ -88,10 +88,10 @@ Appen byggs från början för Vercel Pro och ett privat repo, men driftsätts f
 
 ### 3.3 Vyer, marknader och roller
 
-- **Vyer:** Availability, Booking statistics, NPS, Funnel, Tracking Framework och Monitoring, med nycklarna `availability`, `booking-statistics`, `nps`, `funnel`, `tracking-framework` och `monitoring`, samma som i adresserna. En användare kan bara öppna de vyer admin har bockat i. Menyn visar bara dem, och servern kontrollerar vyn vid varje anrop.
+- **Vyer:** Availability, Booking statistics, NPS, Funnel, Tracking Framework och Monitoring, med nycklarna `availability`, `booking-statistics`, `nps`, `funnel`, `tracking-framework` och `monitoring`, samma som i adresserna. Under NPS finns dessutom Comments med nyckeln `nps-comments`, för patienternas kommentarer (avsnitt 4.16). Comments går bara att ha tillsammans med NPS. En användare kan bara öppna de vyer admin har bockat i. Menyn visar bara dem, och servern kontrollerar vyn vid varje anrop.
 - **Marknader:** en användare ser bara sina marknader. Den som har en marknad kommer direkt in efter koden. Den som har flera väljer marknad efter koden och byter i väljaren högst upp i menyn. Marknader utan behörighet syns gråa i väljaren och går inte att öppna.
 - **Roller:** viewer läser. Admin kan dessutom bjuda in, ändra och ta bort användare.
-- **"All views" och "All markets"** sparas som en rad per vy och marknad, så att en ny modul eller marknad aldrig öppnas för någon av sig själv.
+- **"All views" och "All markets"** sparas som en rad per vy och marknad, så att en ny modul eller marknad aldrig öppnas för någon av sig själv. Därför har ingen Comments från start, inte heller admin, förrän en admin bockar i den.
 - **Startsida:** den första vyn användaren har. Har användaren ingen vy visas "You don't have access to any views".
 
 ### 3.4 Inbjuda, ändra och ta bort
@@ -124,6 +124,7 @@ Marknaden ligger först i adressen, som landet i oralcare.se.
 | Failed bookings                                    | `/{marknad}/booking-statistics/failed`                                                                        |
 | NPS (startsida för NPS)                            | `/{marknad}/nps`                                                                                              |
 | Clinics för NPS                                    | `/{marknad}/nps/clinics` och klinikens sida `/{marknad}/nps/clinics/{klinik}`                                 |
+| Comments                                           | `/{marknad}/nps/comments`, bara med Comments                                                                  |
 | Excel-filer                                        | `/{marknad}/booking-statistics/export` och `/{marknad}/nps/export`, med perioden och klinikfiltret i adressen |
 | Coming soon                                        | `/{marknad}/funnel`, `/{marknad}/tracking-framework` och `/{marknad}/monitoring`                              |
 | Users (admin)                                      | `/{marknad}/admin/users`. Listan gäller alla marknader, och marknaden i adressen styr bara ramen              |
@@ -150,7 +151,7 @@ Logotypen står på samma plats i alla steg.
 - **Menyn till vänster** står still medan innehållet scrollar. Får grupperna inte plats på skärmen scrollar de för sig, och logotypen, marknadsväljaren och raden längst ner står kvar:
   - logotypen med "Digital", linjerad på gemenernas mittlinje;
   - marknadsväljaren, som alltid går att öppna: varje marknad med kod, namn och varumärke, en bock på den valda, och marknader utan behörighet gråa med ett lås, "No access" och förklaringen "You don't have access to {marknad}";
-  - grupperna Availability (What patients see, Clinics, Patient vs Muntra), Booking statistics (Online bookings, Clinics, Failed bookings), NPS (NPS, Clinics), Coming soon och Admin (Users), men bara de vyer användaren har;
+  - grupperna Availability (What patients see, Clinics, Patient vs Muntra), Booking statistics (Online bookings, Clinics, Failed bookings), NPS (NPS, Clinics, Comments), Coming soon och Admin (Users), men bara de vyer användaren har;
   - längst ner tiden för senaste lyckade mätning, till exempel "Data updated today at 12:05" eller "Data updated Mon 26 Oct at 22:04", med en liten ikon. För en marknad utan data: "No data yet for {marknad}". Under det initialer, namn och e-post, och en knapp för att logga ut.
 - **Banner** överst i innehållet när datan är gammal (avsnitt 8.3).
 - **Byte av sida:** ramen och den förra sidan står kvar, och ikonen på länken i menyn pulserar tills den nya sidan är klar. Ingen grå platshållare visas.
@@ -230,7 +231,7 @@ Funnel, Tracking Framework och Monitoring visas i menyn under Coming soon, med g
 
 - Texten "Who can sign in, which views they can open and which markets they see." och knappen "+ Invite user".
 - Lista: User (initialer, namn och e-post), Access ("All views" eller vyerna), Markets ("All markets" eller marknaderna), Role, Last sign-in (till exempel "Today 09:20", "Mon 26 Oct" eller "Invited, not signed in yet"), och en penna och en papperskorg per rad. Den egna raden saknar papperskorg, men pennan står på samma plats.
-- Formuläret "Invite user" och "Edit {namn}" öppnas ovanför listan: First name, Last name, E-mail (låst och grå vid ändring), Access och Markets som kryssrutor där "All" bockar i eller ur alla och är ibockad exakt när alla är det, Role (Viewer eller Admin, låst för den egna rollen med texten "You can't change your own role.") och knapparna Cancel och Send invitation eller Save changes. Domänen i e-postadressen bockar i sin marknad.
+- Formuläret "Invite user" och "Edit {namn}" öppnas ovanför listan: First name, Last name, E-mail (låst och grå vid ändring), Access och Markets som kryssrutor där "All" bockar i eller ur alla och är ibockad exakt när alla är det, med Comments direkt efter NPS, markerad med en pil, bara möjlig att bocka i när NPS är ibockad och urbockad när NPS bockas ur, Role (Viewer eller Admin, låst för den egna rollen med texten "You can't change your own role.") och knapparna Cancel och Send invitation eller Save changes. Domänen i e-postadressen bockar i sin marknad.
 - **Kontroller innan något sparas,** med ett felmeddelande vid fältet: förnamn, efternamn och en giltig e-postadress krävs, minst en vy och en marknad krävs, och en adress som redan har ett konto eller en inbjudan går inte att bjuda in igen.
 - Ta bort öppnar en dialog: "Remove {namn}?", texten "{namn} is signed out right away and can no longer sign in. To give access again, invite {adress} again.", Cancel och Remove user. Markören börjar på Cancel. Esc och klick utanför stänger.
 
@@ -373,16 +374,18 @@ Menyn har gruppen Booking statistics med Online bookings, Clinics och Failed boo
 
 ### 4.16 NPS
 
-Menyn har gruppen NPS med NPS och Clinics. Filtren och perioden är som i Booking statistics. Perioden räknas på besöksdagen. Svaren gäller sedan 15 september 2026.
+Menyn har gruppen NPS med NPS, Clinics och Comments, där Comments bara syns för den som har den. Filtren och perioden är som i Booking statistics. Perioden räknas på besöksdagen. Svaren gäller sedan 15 september 2026.
 
-- **NPS:** först snittbetyget, till exempel "9.7 out of 10", med förändringen. Under det fördelningen 9 till 10, 7 till 8 och 0 till 6, och längst ned NPS med förklaringen "the share who gave 9 or 10 minus the share who gave 0 to 6, from -100 to 100". Korten Answers, Response rate, Asked och Detractors (orange när den är över noll, förändringen i antal). NPS over time per vecka med svaren som staplar och axeln från 70. The scores 0 till 10. From visit to answer: besök, fick sms, svarade och gav betyg, och varför alla inte frågas. Where to look: lägst och högst NPS och flest detractors, bland kliniker med minst 30 svar. By treatment med samma två val som Booking statistics. When the visit was: NPS per veckodag och timme. How fast patients answer.
+- **NPS:** först snittbetyget, till exempel "9.7 out of 10", med förändringen. Under det fördelningen 9 till 10, 7 till 8 och 0 till 6, och längst ned NPS med förklaringen "the share who gave 9 or 10 minus the share who gave 0 to 6, from -100 to 100". Korten Answers, Response rate, Asked och Detractors (orange när den är över noll, förändringen i antal). NPS over time per vecka med svaren som staplar och axeln från 70. The scores 0 till 10. From visit to answer: besök, fick sms, svarade och gav betyg, och varför alla inte frågas. Where to look: lägst och högst NPS och flest detractors, bland kliniker med minst 30 svar. By treatment med samma två val som Booking statistics. When the visit was: NPS per veckodag och timme. How fast patients answer. Den som har Comments ser efter Where to look delen What patients write: de fem senaste kommentarerna från 0 till 6 i perioden och länken "See all {antal} comments".
 - **Clinics:** en rad per klinik med Average, NPS och förändring, Answers, Response rate, fördelningen och Detractors, sorterbar. Färre än 30 svar visas grått med "Few answers".
-- **Klinikens sida:** samma huvud som NPS-sidan och en tabell som jämför perioden före, perioden, tiden sedan start och hela marknaden.
-- **Visas aldrig:** patienternas kommentarer, behandlarnas namn och id, telefonnummer och patient-id.
+- **Klinikens sida:** samma huvud som NPS-sidan och en tabell som jämför perioden före, perioden, tiden sedan start och hela marknaden. Den som har Comments ser klinikens kommentarer under tabellen, i samma lista som på Comments.
+- **Comments:** "What patients write when they answer the SMS, and when they reply to the follow-up." En kommentar är texten patienten skriver i svaret på NPS-sms:et utöver betyget, och svaret på uppföljnings-sms:et som den som ger 0 till 6 får. Korten Comments (svar med text, förändringen och andelen av dem som svarade), From detractors (kommentarer från dem som gav 0 till 6, av alla som gav 0 till 6), Follow-up replies (svar på uppföljningen, av dem som fick den) och Clinics (kliniker med minst en kommentar). Under korten en lista, nyast först och 50 åt gången, med betyget, kliniken, regionen, besöksdagen, behandlingen och texten, och svaret på uppföljningen under med sin egen dag. Val för betyget (All, 0 to 6, 7 to 8 och 9 to 10) och för Answers and replies eller With a follow-up reply, och en sökruta som söker i båda texterna.
+- **Skyddet i kommentarerna:** telefonnummer och personnummer, en följd av minst sju siffror även med mellanslag, bindestreck, punkt eller plustecken emellan, byts mot "number hidden", och e-postadresser mot "e-mail hidden". Det görs på servern innan texten når webbläsaren. Namn går inte att hitta säkert, så ett namn som patienten själv skriver står kvar.
+- **Visas aldrig:** behandlarnas namn och id från Muntra, patienternas telefonnummer och patient-id, och kommentarerna för den som inte har Comments.
 
 ### 4.17 Excel-filerna
 
-Download Excel skapar filen när man klickar, av de senaste siffrorna, med den valda perioden och klinikfiltret. Första fliken säger när filen skapades och vilken period varje del gäller. Booking statistics har flikarna Summary, Clinics, Per day, Per week, Treatments, Booking types, Hours, Google Analytics och Failed bookings. NPS har Summary, Clinics, Per week, Scores, Treatments, Booking types och Visit time. Filerna innehåller inga kommentarer, namn på personer eller telefonnummer. Filen skrivs av `src/lib/xlsx.ts` utan något extra paket.
+Download Excel skapar filen när man klickar, av de senaste siffrorna, med den valda perioden och klinikfiltret. Första fliken säger när filen skapades och vilken period varje del gäller. Booking statistics har flikarna Summary, Clinics, Per day, Per week, Treatments, Booking types, Hours, Google Analytics och Failed bookings. NPS har Summary, Clinics, Per week, Scores, Treatments, Booking types och Visit time. Filerna innehåller inga kommentarer, inte heller för den som har Comments, och inga namn på personer eller telefonnummer. Filen skrivs av `src/lib/xlsx.ts` utan något extra paket.
 
 ## 5. Regler och beräkningar
 
@@ -546,9 +549,10 @@ Varje ändring sparar värdet före och efter, mellan vilka mätningar den skedd
 Booking statistics och NPS läser oralcare.se:s databas när en sida eller Excel-fil öppnas, med en egen läsroll (`DATABASE_URL_BOOKING_LOG`). Summorna hålls i serverns minne per marknad, så att byte av sida, filter och period inte läser om allt. Är de yngre än fem minuter används de som de är. Är de upp till en timme gamla visas de direkt och läses om i bakgrunden, så att nästa sida får de nya. Är de äldre, eller saknas, väntar sidan på läsningen. Ingenting därifrån sparas i appens databas eller på disk.
 
 - **Bokningsloggen** (`event_log`): `booking.create`, `booking.reschedule` och `booking.cancel` med utfallet `success` eller `failure`, tid, klinikens Muntra-id, bokningstypen för lyckade händelser och felkoden för misslyckade. Händelserna `sms.*` används inte.
-- **Besöken** (`nps_request`): en rad per besök i Muntra med tid, klinik, bokningstyp, status för NPS-sms:et och betyget. Kolumnerna med namn, telefonnummer, kommentarer och patient-id läses aldrig.
-- **Bara summor:** frågorna räknar per dag och klinik, per dag och bokningstyp, per dag och timme och per betyg. Den enda listan är de misslyckade försöken, med tid, klinik, typ och felkod.
+- **Besöken** (`nps_request`): en rad per besök i Muntra med tid, klinik, bokningstyp, status för NPS-sms:et och betyget. Kolumnerna med namn, telefonnummer och patient-id läses aldrig. Kommentarerna, `response_body` och `feedback_body`, läses bara för den som har Comments.
+- **Bara summor:** frågorna räknar per dag och klinik, per dag och bokningstyp, per dag och timme och per betyg. Listorna är de misslyckade försöken, med tid, klinik, typ och felkod, och kommentarerna.
 - **Läsningen:** varje tabell gås igenom en gång per läsning, med alla grupperingar i samma fråga (`GROUPING SETS`), eftersom `nps_request` är bred och varje genomgång tar tid. Varje fråga körs i en egen skrivskyddad transaktion med 15 sekunders gräns, upp till tre samtidigt. En läsning som misslyckas sparas inte, så nästa sida försöker igen, och misslyckas en läsning i bakgrunden står de förra summorna kvar. Saknas `DATABASE_URL_BOOKING_LOG` visar sidorna "Not connected yet". Går läsningen inte visar de "The booking log could not be read" och loggar bara en felkod.
+- **Kommentarerna** läses varje gång sidan öppnas, för marknaden, perioden och klinikerna på sidan, och skyddas enligt avsnitt 4.16 innan de lämnar servern. De hålls inte i minnet, sparas inte i appens databas, loggas inte och kommer inte med i Excel-filerna.
 - **Klinikerna** kopplas till appens kliniker med Muntras klinik-id. Kliniker som inte finns i appen, till exempel testkliniker, räknas inte.
 - **GA4** sparas i `core.config_version` med nyckeln `ga_bookings`: period, hämtdag och antalen. Den läggs in med `scripts/sql/ga-bookings.sql` i Neons SQL Editor.
 
@@ -756,6 +760,7 @@ Giltighetstider får inte överlappa (exclusion constraints med `btree_gist`). I
 | `audit_event`                                    | Loggen: händelse, vem, vem det gällde (id och en kopia av adressen), före och efter, och tid                                                       |
 
 - **`external`** på `users` visar att adressen ligger utanför koncernens domäner. Den styr inte vilka vyer kontot får. `user_view` har kvar kolumnen `external` med en främmande nyckel till `users (id, external)` och `ON UPDATE CASCADE`. Regeln `CHECK (NOT external OR view = 'tracking-framework')` är borttagen.
+- **`nps-comments`** läggs till i regeln för vyernas nycklar på `user_view` med en expand-migrering. Ingen rad läggs till, så ingen får Comments av sig själv.
 - `sessions`, `accounts`, `user_view` och `user_market` har `ON DELETE CASCADE` från `users`. `audit_event` har ingen främmande nyckel, så loggen finns kvar när en användare tas bort.
 - Better Auth lägger tabellerna i ett eget schema med Drizzle-adapterns `schemaName` (ett fel kring det rättades i 1.7.14). Ett test i steg 3 bekräftar det. Annars ligger tabellerna i `public` med rättigheter per tabell.
 
@@ -860,7 +865,7 @@ Kolumnerna heter efter källans roll (`web`, `epr`), inte efter oralcare.se och 
 - **Inga tredjepartsskript**, ingen analys och ingen indexering. Typsnittet Inter laddas från appen själv.
 - **Cache** bara efter behörighetskontrollen. Sidorna renderas per anrop, eftersom CSP-noncen kräver det, så Cache Components används inte. Datafunktionerna cachas med `unstable_cache` och taggen `availability:{marknad}`, och cron-routen ogiltigförklarar taggen (`revalidateTag`) efter varje lyckad mätning, så att även en sen mätning syns direkt.
 - **Serverfel** fångas av `onRequestError` i `src/instrumentation.ts` och sparas i `core.app_error` med route, felkod och ett hash av meddelandet, utan personuppgifter. Antalet syns i den dagliga sammanfattningen, eftersom Vercels loggar sparas kort.
-- **Aldrig sparat eller loggat:** råa svar från källorna, recensionstexter, namn, kontaktuppgifter, behandlar-id och felmeddelanden från källorna. Körloggen och larmen visar felkoder.
+- **Aldrig sparat eller loggat:** råa svar från källorna, recensionstexter, patienternas kommentarer, namn, kontaktuppgifter, behandlar-id och felmeddelanden från källorna. Körloggen och larmen visar felkoder.
 - **Miljövariabler** kontrolleras med zod vid build och körning. `APP_ENV=test` vägras när `VERCEL` är satt, så att testernas kodmottagare aldrig kan finnas i Vercel.
 
 **Hemligheter**
@@ -1111,7 +1116,8 @@ Körs två gånger, med `TZ=UTC` och `TZ=America/New_York`, så att inget beror 
 - **Perioder och jämförelser:** Last 7, 30 och 90 days, This month, Last month, Custom period och Vs previous period.
 - **Month ahead:** texten för många kliniker, en klinik, en region och inga tider.
 - **Filtren:** zod-schemat för adressen, regioner som väljer kliniker, och felaktiga värden.
-- **Behörigheter:** varje kombination av vy, marknad och roll, och externa konton.
+- **Behörigheter:** varje kombination av vy, marknad och roll, och externa konton. Comments kräver NPS.
+- **Skyddet i kommentarerna:** telefonnummer i olika skrivsätt, personnummer, e-postadresser, och siffror som ska stå kvar, som tider, datum och belopp.
 - **`normalizeEmail()`** och spärrarnas regler.
 - **Mejlen:** ögonblicksbilder av HTML och text för varje mejl, varje larmtyp och varje rad i "Needs attention", inga personuppgifter i länkarna, och ingen em dash.
 
@@ -1134,6 +1140,7 @@ Körs två gånger, med `TZ=UTC` och `TZ=America/New_York`, så att inget beror 
 - **Användare:** inbjudan, första inloggning som skapar användaren med vyer och marknader, en adress utan inbjudan som inte kan skapas, ändring, borttagning som gör en skickad kod ogiltig, den sista admin och två admins samtidigt.
 - **Externa konton:** en inbjudan med alla vyer till en adress utanför koncernens domäner sparas, och den första inloggningen ger kontot alla vyerna.
 - **Integritet:** en fixtur med recensionstext, namn och kontaktuppgifter. Inget av det hamnar i databasen, loggarna eller larmen.
+- **Kommentarerna:** läses för rätt marknad, period och kliniker, med texten utöver betyget och svaret på uppföljningen, och nummer och adresser dolda.
 
 ### 15.3 End-to-end (Playwright)
 
@@ -1141,7 +1148,8 @@ Mot `next build` och `next start` med en testdatabas med påhittad data, och en 
 
 - **Logga in:** e-post, kod, val av marknad, direkt in med en marknad, fel kod, spärr, och samma svar för en adress som inte är inbjuden.
 - **Behörighet:** menyn visar bara användarens vyer, och en länk till en annan vy eller marknad skickar till startsidan. En klinik från en annan marknad ger 404. Ett externt konto når de vyer det har fått, även Availability.
-- **Users:** bjuda in, ändra och ta bort, låst e-post, låst egen roll och dialogen.
+- **Users:** bjuda in, ändra och ta bort, låst e-post, låst egen roll och dialogen. Comments går bara att bocka i med NPS.
+- **Comments:** syns i menyn, på NPS-sidan och på klinikens sida bara för den som har den. Utan den ger `/{marknad}/nps/comments` startsidan.
 - **Sidorna:** korten, Month ahead, grafen, tabellerna, sortering, filtren (region väljer kliniker, kalendern för Custom period), förklaringarna vid hovring, klinikens sida, Patient vs Muntra, Coming soon, `/`, `/{marknad}` och `/no-access`.
 - **Bannern** när datan är för gammal.
 - **Skärmbilder** av en dialog och en filtermeny som kontroll av avstånden.
@@ -1397,6 +1405,7 @@ Sorterat med det allvarligaste först.
 | Samtidiga körningar           | Två mätningar, två driftsättningar eller en migrering under en mätning                                                                        | Dubbla anrop, fel ordning på ändringar eller låsta tabeller   | En mätning i taget per marknad, en driftsättning och en backup i taget, och migreringen väntar på pågående mätning                                                                     |
 | Larm                          | Ett larm sparas men går inte att skicka                                                                                                       | Ingen får veta                                                | Larmet ligger kvar som `pending` eller `failed` och skickas av vakten eller nästa mätning                                                                                              |
 | Fler marknader                | Fler marknader i samma mätning får inte plats på 300 sekunder                                                                                 | Mätningar avbryts                                             | Varje marknad mäts för sig, med egen route, egna cron-rader och eget lås                                                                                                               |
+| Kommentarer                   | En patient skriver kontaktuppgifter eller något om sin hälsa i en kommentar                                                                   | Fler än de som behöver det läser det                          | Comments är en egen bock som ingen har från start. Nummer och e-postadresser döljs på servern. Texterna sparas, loggas och exporteras aldrig                                           |
 | Fel marknad                   | En klinik-id från en annan marknad i adressen                                                                                                 | Data från fel marknad visas                                   | Varje fråga filtreras på marknaden i adressen, och fel marknad ger 404                                                                                                                 |
 | Återställningspunkter         | Neon Free har högst 10 grenar                                                                                                                 | Driftsättningen stoppas när grenarna är slut                  | Punkter skapas bara vid nya migreringar, och högst tre sparas                                                                                                                          |
 | Migreringar                   | En migrering som inte fungerar med förra versionen av koden                                                                                   | Fel under driftsättningen, och Instant Rollback fungerar inte | Expand-and-contract, och CI stoppar borttagning och namnbyte utom i en egen städmigrering                                                                                              |

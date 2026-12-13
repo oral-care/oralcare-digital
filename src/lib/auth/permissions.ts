@@ -1,6 +1,6 @@
 import type { Role, ViewKey } from "@/lib/db/schema/auth";
 import { MARKET_CODES, type MarketCode } from "@/lib/markets";
-import { MODULES } from "@/lib/modules";
+import { MODULES, SUB_VIEWS } from "@/lib/modules";
 
 // Who may open what (plan 3.3 and 11). A viewer reads the views and markets an
 // admin has ticked; an admin also invites, changes and removes users, in every
@@ -20,7 +20,11 @@ export type Viewer = {
 
 export const isAdmin = (viewer: Viewer) => viewer.role === "admin";
 
-export const canOpenView = (viewer: Viewer, view: ViewKey) => viewer.views.includes(view);
+/** A view the viewer has. A view inside a module, such as Comments, needs the module's too. */
+export function canOpenView(viewer: Viewer, view: ViewKey): boolean {
+  const parent = SUB_VIEWS.find((v) => v.key === view)?.parent;
+  return viewer.views.includes(view) && (!parent || viewer.views.includes(parent));
+}
 
 export const canOpenMarket = (viewer: Viewer, market: MarketCode) => viewer.markets.includes(market);
 
