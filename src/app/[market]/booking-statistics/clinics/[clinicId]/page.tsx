@@ -6,9 +6,13 @@ import { notFound } from "next/navigation";
 
 import { Section } from "@/components/availability/section";
 import { StatCard, StatGrid } from "@/components/availability/stat-card";
+import { HeaderTip } from "@/components/data-table/header-tip";
 import { CELL, NUM, PlainHeader, Table } from "@/components/data-table/table";
+import { WhileLoading } from "@/components/layout/while-loading";
 import { filterSearch, withFilters, type SearchParams } from "@/lib/availability/filters";
+import { registry } from "@/lib/bookings/data/load";
 import { bookingsByClinic, per100, visitsByClinic, type BookingCounts } from "@/lib/bookings/figures";
+import type { MarketCode } from "@/lib/markets";
 import { shortDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +35,25 @@ export default async function BookingClinic({
 }) {
   const { market: param, clinicId } = await params;
   const { market } = await requireView(param, "booking-statistics");
+  // Before the grey shapes, so a clinic from another market answers 404.
+  const reg = await registry(market, "booking-statistics");
+  if (reg && !reg.clinics.some((c) => String(c.id) === clinicId)) notFound();
+  return (
+    <WhileLoading>
+      <Content market={market} clinicId={clinicId} searchParams={searchParams} />
+    </WhileLoading>
+  );
+}
+
+async function Content({
+  market,
+  clinicId,
+  searchParams,
+}: {
+  market: MarketCode;
+  clinicId: string;
+  searchParams: Promise<SearchParams>;
+}) {
   const t = await getTranslations("bookings");
   const loaded = await loadBookingsPage(market, t("pages.clinics"), await searchParams);
   if ("content" in loaded) return loaded.content;
@@ -120,9 +143,35 @@ export default async function BookingClinic({
             <thead>
               <tr>
                 <PlainHeader />
-                <PlainHeader numbers>{t("clinic.before")}</PlainHeader>
-                <PlainHeader numbers>{page.periodLabel}</PlainHeader>
-                <PlainHeader numbers>{t("clinic.since", { first: shortDate(page.first) })}</PlainHeader>
+                <HeaderTip
+                  label={t("clinic.before")}
+                  tip={
+                    page.prev
+                      ? t("clinic.tips.before", {
+                          from: shortDate(page.prev.from),
+                          to: shortDate(page.prev.to),
+                        })
+                      : t("clinic.tips.noBefore", { first: shortDate(page.first) })
+                  }
+                  numeric
+                />
+                <HeaderTip
+                  label={page.periodLabel}
+                  tip={t("clinic.tips.period", {
+                    from: shortDate(page.range.from),
+                    to: shortDate(page.range.to),
+                  })}
+                  numeric
+                />
+                <HeaderTip
+                  label={t("clinic.since", { first: shortDate(page.first) })}
+                  tip={t("clinic.tips.since", {
+                    first: shortDate(page.first),
+                    today: shortDate(page.registry.today),
+                  })}
+                  numeric
+                  alignRight
+                />
               </tr>
             </thead>
             <tbody>

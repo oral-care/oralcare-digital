@@ -9,7 +9,8 @@ export type FrameUser = { initials: string; name: string; email: string };
 
 // The frame around every signed-in page (plan 4.3): the menu on the left,
 // which stays put while the content scrolls, and the banner at the top of the
-// content when the data is old (plan 8.3).
+// content when the data is old (plan 8.3). When the groups don't fit the
+// screen they scroll on their own, between the market and the account row.
 export function Frame({
   user,
   market,
@@ -34,8 +35,10 @@ export function Frame({
           <Logo size="small" />
         </div>
         {market && markets ? <MarketSwitcher current={market} options={markets} /> : null}
-        <Nav groups={groups} />
-        <div className="mt-auto border-t border-border pt-3">
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+          <Nav groups={groups} />
+        </div>
+        <div className="border-t border-border pt-3">
           {dataStatus ? (
             <div className="flex h-8 items-center gap-2 px-2.5 text-paragraph-mini text-muted-foreground">
               <RefreshCw aria-hidden="true" className="size-3.5 flex-none" />

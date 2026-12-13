@@ -54,6 +54,45 @@ test("Failed bookings lists every attempt with Muntra's reason and no treatment"
   await expect(page.getByRole("cell", { name: "Muntra said no (422)" })).toHaveCount(61);
 });
 
+test("every column heading in Booking statistics and NPS has its explanation", async ({ browser }) => {
+  const page = await signedInPage(browser, "admin");
+  for (const path of [
+    "/se/booking-statistics/clinics",
+    "/se/booking-statistics/clinics/1",
+    "/se/booking-statistics/failed",
+    "/se/nps/clinics",
+    "/se/nps/clinics/1",
+  ]) {
+    await page.goto(path);
+    await expect(page.locator("h1")).toBeVisible();
+    const headings = page.locator("th").filter({ hasText: /\S/ });
+    expect(await headings.count(), path).toBeGreaterThan(0);
+    for (const heading of await headings.all()) {
+      await expect(heading.getByRole("tooltip", { includeHidden: true }), path).toHaveCount(1);
+    }
+  }
+  // The made-up log has 40 days, so the last 7 days have a week before them and the last 30 don't.
+  await page.goto("/se/booking-statistics/clinics/1?p=7");
+  await page.getByRole("columnheader", { name: /Period before/ }).hover();
+  await expect(
+    page.getByRole("tooltip", { name: /as many days as the chosen period, just before it\.$/ }),
+  ).toBeVisible();
+  await page.goto("/se/booking-statistics/clinics/1");
+  await page.getByRole("columnheader", { name: /Period before/ }).hover();
+  await expect(
+    page.getByRole("tooltip", { name: /so there is nothing before to compare with\.$/ }),
+  ).toBeVisible();
+});
+
+test("a clinic that doesn't exist in the market is 404, before the grey shapes", async ({ browser }) => {
+  const page = await signedInPage(browser, "admin");
+  for (const path of ["/se/booking-statistics/clinics/999999", "/se/nps/clinics/999999"]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+    await expect(page.getByText("Page not found")).toBeVisible();
+  }
+});
+
 test("NPS shows the average score first and explains NPS", async ({ browser }) => {
   const page = await signedInPage(browser, "admin");
   await page.goto("/se/nps");

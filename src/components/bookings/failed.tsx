@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
-import { CELL, PlainHeader, Table } from "@/components/data-table/table";
+import { HeaderTip } from "@/components/data-table/header-tip";
+import { CELL, Table } from "@/components/data-table/table";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import type { FailureKind } from "@/lib/bookings/figures";
 import { dayLabel, shortDate } from "@/lib/time";
@@ -133,7 +134,12 @@ export function FailedList({ rows }: { rows: FailedRow[] }) {
           <thead>
             <tr>
               {(["date", "time", "clinic", "kind", "treatment", "reason"] as const).map((c) => (
-                <PlainHeader key={c}>{t(`columns.${c}`)}</PlainHeader>
+                <HeaderTip
+                  key={c}
+                  label={t(`columns.${c}`)}
+                  tip={t(`tips.${c}`)}
+                  alignRight={c === "reason"}
+                />
               ))}
             </tr>
           </thead>

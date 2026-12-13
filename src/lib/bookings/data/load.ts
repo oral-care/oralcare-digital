@@ -6,9 +6,10 @@ import { canOpenMarket, canOpenView } from "@/lib/auth/permissions";
 import { gaSchema, type GaBookings } from "@/lib/bookings/ga";
 import { getViewer } from "@/lib/auth/session";
 import { appPool } from "@/lib/db/app";
-import { bookingLogPool, readBookingLog } from "@/lib/db/booking-log";
+import { bookingLogPool, bookingLogQuery, type BookingLogQuery } from "@/lib/db/booking-log";
 import type { ViewKey } from "@/lib/db/schema/auth";
 import { marketByCode, type MarketCode } from "@/lib/markets";
+import { memory } from "@/lib/remember";
 import { zonedDay } from "@/lib/time";
 
 import { readBookings, readNps, type BookingSource, type NpsSource } from "./source";
@@ -16,7 +17,9 @@ import { readBookings, readNps, type BookingSource, type NpsSource } from "./sou
 // What Booking statistics and NPS need (plan 4.15, 4.16 and 6.7): the market's
 // clinics with their Muntra id and region, and the counts read from
 // oralcare.se's database. Each function checks the viewer, the market and the
-// view itself, once per request.
+// view itself, once per request. The counts are kept in memory for five minutes
+// per market, so moving between pages, filters and periods doesn't read them
+// again (plan 6.7).
 
 export type BookingClinic = { id: number; name: string; region: string; epr: string | null };
 export type Registry = {
@@ -29,7 +32,7 @@ export type Registry = {
 
 const byName = (a: string, b: string) => a.localeCompare(b, "sv");
 
-const registry = cache(async (market: MarketCode, view: ViewKey): Promise<Registry | null> => {
+export const registry = cache(async (market: MarketCode, view: ViewKey): Promise<Registry | null> => {
   const viewer = await getViewer();
   if (!viewer || !canOpenMarket(viewer, market) || !canOpenView(viewer, view)) return null;
   const info = marketByCode(market);
@@ -70,17 +73,21 @@ export type Loaded<T> =
   | { kind: "error"; registry: Registry }
   | { kind: "ok"; registry: Registry; source: T };
 
+const remember = memory(5 * 60_000);
+
 async function load<T>(
   market: MarketCode,
   view: ViewKey,
-  read: (registry: Registry) => (db: Parameters<Parameters<typeof readBookingLog>[1]>[0]) => Promise<T>,
+  key: string,
+  read: (query: BookingLogQuery, registry: Registry) => Promise<T>,
 ): Promise<Loaded<T>> {
   const reg = await registry(market, view);
   if (!reg) return { kind: "no-access" };
   const pool = bookingLogPool();
   if (!pool) return { kind: "not-connected", registry: reg };
   try {
-    return { kind: "ok", registry: reg, source: await readBookingLog(pool, read(reg)) };
+    const source = await remember(`${key}:${market}`, () => read(bookingLogQuery(pool), reg));
+    return { kind: "ok", registry: reg, source };
   } catch (error) {
     // Only a code is logged, never the source's message (plan 12).
     const code = error instanceof Error && "code" in error ? String(error.code) : "unknown";
@@ -90,11 +97,13 @@ async function load<T>(
 }
 
 export const bookingData = cache((market: MarketCode): Promise<Loaded<BookingSource>> =>
-  load(market, "booking-statistics", (reg) => (db) => readBookings(db, reg.market, reg.timeZone)),
+  load(market, "booking-statistics", "bookings", (query, reg) =>
+    readBookings(query, reg.market, reg.timeZone),
+  ),
 );
 
 export const npsData = cache((market: MarketCode): Promise<Loaded<NpsSource>> =>
-  load(market, "nps", (reg) => (db) => readNps(db, reg.market, reg.timeZone)),
+  load(market, "nps", "nps", (query, reg) => readNps(query, reg.market, reg.timeZone)),
 );
 
 export const gaBookings = cache(async (): Promise<GaBookings | null> => {

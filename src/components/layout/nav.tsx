@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { filterSearch, parseFilters, periodOnly } from "@/lib/availability/filters";
@@ -20,6 +20,21 @@ function activeHref(pathname: string, hrefs: string[]): string | undefined {
   return hrefs
     .filter((href) => pathname === href || pathname.startsWith(`${href}/`))
     .sort((a, b) => b.length - a.length)[0];
+}
+
+/**
+ * The link's icon and name. The icon pulses from the click until the page
+ * answers, so the menu shows at once that it is on its way.
+ */
+function ItemContent({ icon, label }: { icon: IconName; label: string }) {
+  const { pending } = useLinkStatus();
+  const Icon = MODULE_ICONS[icon];
+  return (
+    <>
+      <Icon aria-hidden="true" className={cn("size-4 flex-none", pending && "animate-pulse")} />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+    </>
+  );
 }
 
 /** A page with the period filter: Availability, Booking statistics and NPS. */
@@ -43,7 +58,6 @@ export function Nav({ groups }: { groups: NavGroup[] }) {
       </div>
       <nav aria-label={group.label} className="mb-5 flex flex-col gap-px">
         {group.items.map((item) => {
-          const Icon = MODULE_ICONS[item.icon];
           const current = item.href === active;
           return (
             <Link
@@ -58,8 +72,7 @@ export function Nav({ groups }: { groups: NavGroup[] }) {
                 current && "bg-secondary font-medium text-foreground hover:text-foreground",
               )}
             >
-              <Icon aria-hidden="true" className="size-4 flex-none" />
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <ItemContent icon={item.icon} label={item.label} />
             </Link>
           );
         })}

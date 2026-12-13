@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { PoolClient } from "pg";
 import { z } from "zod";
 
 import type {
@@ -11,13 +10,14 @@ import type {
   FailureKind,
   VisitDay,
 } from "@/lib/bookings/figures";
+import type { BookingLogQuery } from "@/lib/db/booking-log";
 import type { NpsCounts, NpsDay, NpsHourDay, NpsScoreDay, NpsTypeDay } from "@/lib/nps/figures";
 
 // The reads from oralcare.se's database (plan 6.7): only counts per day and
 // clinic, per booking type and per hour, and the failed attempts with their
 // time, clinic, kind and Muntra's code. Days and hours are in the market's time
 // zone. The columns with names, phone numbers, comments and patient ids are
-// never read.
+// never read. The queries run at the same time, each on its own connection.
 
 const count = z.coerce.number().int().nonnegative();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -74,17 +74,21 @@ export type BookingSource = {
   visits: VisitDay[];
 };
 
-export async function readBookings(db: PoolClient, market: string, timeZone: string): Promise<BookingSource> {
+export async function readBookings(
+  query: BookingLogQuery,
+  market: string,
+  timeZone: string,
+): Promise<BookingSource> {
   const params = [timeZone, market];
-  const [days, types, hours, failures, visits] = [
-    await db.query(
+  const [days, types, hours, failures, visits] = await Promise.all([
+    query(
       `SELECT ${DAY("occurred_at")} AS day, clinic_epr_id AS clinic,
          ${SUCCESS("create")} AS created, ${SUCCESS("reschedule")} AS rescheduled, ${SUCCESS("cancel")} AS cancelled,
          ${FAILURE("create")} AS create_failed, ${FAILURE("reschedule")} AS reschedule_failed, ${FAILURE("cancel")} AS cancel_failed
        FROM event_log WHERE ${BOOKING} AND country = $2 AND clinic_epr_id IS NOT NULL GROUP BY 1, 2`,
       params,
     ),
-    await db.query(
+    query(
       `WITH labels AS (
          SELECT type_id, mode() WITHIN GROUP (ORDER BY type_label) AS label
          FROM nps_request WHERE type_id IS NOT NULL AND country = $2 GROUP BY 1)
@@ -97,7 +101,7 @@ export async function readBookings(db: PoolClient, market: string, timeZone: str
        GROUP BY 1, 2, 3, 4`,
       params,
     ),
-    await db.query(
+    query(
       `SELECT ${DAY("occurred_at")} AS day, clinic_epr_id AS clinic, ${HOUR("occurred_at")} AS hour,
          count(*) FILTER (WHERE event_type = 'booking.create') AS created,
          count(*) FILTER (WHERE event_type = 'booking.reschedule') AS rescheduled,
@@ -106,21 +110,21 @@ export async function readBookings(db: PoolClient, market: string, timeZone: str
        GROUP BY 1, 2, 3`,
       params,
     ),
-    await db.query(
+    query(
       `SELECT ${DAY("occurred_at")} AS day, to_char(occurred_at AT TIME ZONE $1, 'HH24:MI') AS time,
          clinic_epr_id AS clinic, replace(event_type, 'booking.', '') AS kind, data->>'error_code' AS code
        FROM event_log WHERE ${BOOKING} AND outcome = 'failure' AND country = $2 AND clinic_epr_id IS NOT NULL
        ORDER BY occurred_at DESC LIMIT 5000`,
       params,
     ),
-    await db.query(
+    query(
       `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, count(*) AS visits
        FROM nps_request WHERE country = $2 GROUP BY 1, 2`,
       params,
     ),
-  ];
+  ]);
   return {
-    days: days.rows.map((r) => {
+    days: days.map((r) => {
       const x = bookingDayRow.parse(r);
       return {
         day: x.day,
@@ -133,7 +137,7 @@ export async function readBookings(db: PoolClient, market: string, timeZone: str
         cancelFailed: x.cancel_failed,
       };
     }),
-    types: types.rows.map((r) => {
+    types: types.map((r) => {
       const x = typeRow.parse(r);
       return {
         day: x.day,
@@ -145,12 +149,12 @@ export async function readBookings(db: PoolClient, market: string, timeZone: str
         cancelled: x.cancelled,
       };
     }),
-    hours: hours.rows.map((r) => hourRow.parse(r)),
-    failures: failures.rows.map((r) => {
+    hours: hours.map((r) => hourRow.parse(r)),
+    failures: failures.map((r) => {
       const x = failureRow.parse(r);
       return { day: x.day, time: x.time, clinic: x.clinic, kind: x.kind as FailureKind, code: x.code ?? "" };
     }),
-    visits: visits.rows.map((r) => z.object({ day, clinic, visits: count }).parse(r)),
+    visits: visits.map((r) => z.object({ day, clinic, visits: count }).parse(r)),
   };
 }
 
@@ -208,30 +212,30 @@ export type NpsSource = {
   speed: { buckets: { key: string; count: number }[]; median: number | null };
 };
 
-export async function readNps(db: PoolClient, market: string, timeZone: string): Promise<NpsSource> {
+export async function readNps(query: BookingLogQuery, market: string, timeZone: string): Promise<NpsSource> {
   const params = [timeZone, market];
-  const [days, scores, types, hours, buckets, median] = [
-    await db.query(
+  const [days, scores, types, hours, buckets, median] = await Promise.all([
+    query(
       `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, ${NPS_COUNTS}
        FROM nps_request WHERE country = $2 GROUP BY 1, 2`,
       params,
     ),
-    await db.query(
+    query(
       `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, score, count(*) AS count
        FROM nps_request WHERE country = $2 AND score IS NOT NULL GROUP BY 1, 2, 3`,
       params,
     ),
-    await db.query(
+    query(
       `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, type_label AS label, ${NPS_COUNTS}
        FROM nps_request WHERE country = $2 GROUP BY 1, 2, 3 HAVING count(score) > 0`,
       params,
     ),
-    await db.query(
+    query(
       `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, ${HOUR("start_at")} AS hour, ${NPS_COUNTS}
        FROM nps_request WHERE country = $2 GROUP BY 1, 2, 3 HAVING count(score) > 0`,
       params,
     ),
-    await db.query(
+    query(
       `SELECT CASE WHEN m < 5 THEN '0-5' WHEN m < 30 THEN '5-30' WHEN m < 60 THEN '30-60'
                    WHEN m < 180 THEN '60-180' WHEN m < 1440 THEN '180-1440' ELSE '1440+' END AS key,
               count(*) AS count, min(m) AS lo
@@ -240,36 +244,36 @@ export async function readNps(db: PoolClient, market: string, timeZone: string):
        GROUP BY 1 ORDER BY min(m)`,
       params,
     ),
-    await db.query(
+    query(
       `SELECT round(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM (response_at - sent_at)) / 60))::int AS median
        FROM nps_request WHERE country = $2 AND response_at IS NOT NULL AND sent_at IS NOT NULL AND $1::text IS NOT NULL`,
       params,
     ),
-  ];
+  ]);
   return {
-    days: days.rows.map((r) => ({ ...where.parse(r), ...npsCounts.parse(r) })),
-    scores: scores.rows.map((r) => ({
+    days: days.map((r) => ({ ...where.parse(r), ...npsCounts.parse(r) })),
+    scores: scores.map((r) => ({
       ...where.parse(r),
       score: z.coerce.number().int().min(0).max(10).parse(r.score),
       count: count.parse(r.count),
     })),
-    types: types.rows.map((r) => ({
+    types: types.map((r) => ({
       ...where.parse(r),
       label: z.string().max(120).nullable().parse(r.label),
       ...npsCounts.parse(r),
     })),
-    hours: hours.rows.map((r) => ({
+    hours: hours.map((r) => ({
       ...where.parse(r),
       hour: z.coerce.number().int().min(0).max(23).parse(r.hour),
       ...npsCounts.parse(r),
     })),
     speed: {
-      buckets: buckets.rows.map((r) => ({ key: z.string().parse(r.key), count: count.parse(r.count) })),
+      buckets: buckets.map((r) => ({ key: z.string().parse(r.key), count: count.parse(r.count) })),
       median: z.coerce
         .number()
         .int()
         .nullable()
-        .parse(median.rows[0]?.median ?? null),
+        .parse(median[0]?.median ?? null),
     },
   };
 }

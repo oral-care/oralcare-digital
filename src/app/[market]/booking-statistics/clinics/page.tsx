@@ -5,9 +5,12 @@ import Link from "next/link";
 
 import { ChangeText } from "@/components/bookings/parts";
 import { ClickRow } from "@/components/data-table/click-row";
+import { HeaderTip } from "@/components/data-table/header-tip";
 import { CELL, NUM, PlainHeader, SortHeader, Table } from "@/components/data-table/table";
+import { WhileLoading } from "@/components/layout/while-loading";
 import { filterSearch, type SearchParams } from "@/lib/availability/filters";
 import { bookingsByClinic, per100, visitsByClinic } from "@/lib/bookings/figures";
+import type { MarketCode } from "@/lib/markets";
 import { cn } from "@/lib/utils";
 
 import { requireView } from "../../access";
@@ -30,6 +33,20 @@ export default async function BookingClinics({
   searchParams: Promise<SearchParams>;
 }) {
   const { market } = await requireView((await params).market, "booking-statistics");
+  return (
+    <WhileLoading>
+      <Content market={market} searchParams={searchParams} />
+    </WhileLoading>
+  );
+}
+
+async function Content({
+  market,
+  searchParams,
+}: {
+  market: MarketCode;
+  searchParams: Promise<SearchParams>;
+}) {
   const t = await getTranslations("bookings");
   const title = t("pages.clinics");
   const query = await searchParams;
@@ -102,11 +119,11 @@ export default async function BookingClinics({
             <tr>
               <SortHeader
                 label={t("table.clinic")}
-                tip={t("table.clinic")}
+                tip={t("table.tips.clinic")}
                 href={sortHref("name")}
                 state={state("name")}
               />
-              <PlainHeader>{t("table.region")}</PlainHeader>
+              <HeaderTip label={t("table.region")} tip={t("table.tips.region")} />
               {KEYS.map((k) => (
                 <SortHeader
                   key={k}
