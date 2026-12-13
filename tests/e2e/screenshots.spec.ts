@@ -77,6 +77,9 @@ test("the Booking statistics and NPS pages", async ({ browser }) => {
     ["22-nps-clinics", "/se/nps/clinics"],
     ["23-nps-clinic", "/se/nps/clinics/1"],
     ["24-nps-comments", "/se/nps/comments"],
+    ["25-overview", "/se/overview"],
+    ["26-overview-regions", "/se/overview?rows=regions"],
+    ["27-overview-clinic", "/se/overview/1"],
   ] as const;
   for (const [name, path] of pages) {
     await page.goto(path);

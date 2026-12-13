@@ -8,6 +8,7 @@ import { Section } from "@/components/availability/section";
 import { StatCard, StatGrid } from "@/components/availability/stat-card";
 import { HeaderTip } from "@/components/data-table/header-tip";
 import { CELL, NUM, PlainHeader, Table } from "@/components/data-table/table";
+import { NpsTreatments } from "@/components/nps/client";
 import { CommentList } from "@/components/nps/comments";
 import { Hero } from "@/components/nps/parts";
 import { canOpenView } from "@/lib/auth/permissions";
@@ -19,6 +20,7 @@ import {
   emptyNps,
   nps,
   npsByClinic,
+  npsByType,
   npsTotals,
   responseRate,
   type NpsCounts,
@@ -217,6 +219,12 @@ async function Content({
           </Table>
         </div>
       </Section>
+      <NpsTreatments
+        treatments={npsByType(page.source.types, page.range, one, "treatment")}
+        types={npsByType(page.source.types, page.range, one, "type")}
+        sub={t("treatments.sub", { period: page.periodLabel })}
+        typesSub={t("treatments.typesSub", { period: page.periodLabel })}
+      />
       {comments ? (
         <Section
           title={t("comments.clinic.title")}

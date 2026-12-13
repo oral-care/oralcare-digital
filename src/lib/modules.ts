@@ -15,7 +15,8 @@ export type IconName =
   | "Activity"
   | "Users"
   | "TriangleAlert"
-  | "MessageSquareText";
+  | "MessageSquareText"
+  | "LayoutDashboard";
 
 /** A link in the menu. `view` is a view the page needs besides its module's. */
 export type MenuItem = { name: string; icon: IconName; path: string; view?: ViewKey };
@@ -96,6 +97,13 @@ export const SUB_VIEWS: readonly { key: ViewKey; parent: ViewKey; name: string }
 export const VIEW_CHOICES: readonly { key: ViewKey; name: string; parent?: ViewKey }[] = MODULES.flatMap(
   (m) => [{ key: m.key, name: m.name }, ...SUB_VIEWS.filter((v) => v.parent === m.key)],
 );
+
+/**
+ * Clinic overview (plan 4.18): no view of its own, but every clinic from the
+ * views it draws on, for anyone with at least one of them.
+ */
+export const OVERVIEW_PAGE: MenuItem = { name: "Clinic overview", icon: "LayoutDashboard", path: "overview" };
+export const OVERVIEW_VIEWS: readonly ViewKey[] = ["availability", "booking-statistics", "nps"];
 
 export const USERS_PAGE: MenuItem = { name: "Users", icon: "Users", path: "admin/users" };
 

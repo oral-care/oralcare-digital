@@ -3,11 +3,11 @@ import { getTranslations } from "next-intl/server";
 import type { FrameUser } from "@/components/layout/frame";
 import type { MarketOption } from "@/components/layout/market-switcher";
 import type { NavGroup } from "@/components/layout/nav";
-import { canOpenMarket, canOpenView, isAdmin, type Viewer } from "@/lib/auth/permissions";
+import { canOpenMarket, canOpenOverview, canOpenView, isAdmin, type Viewer } from "@/lib/auth/permissions";
 import { dataStatus } from "@/lib/availability/data/status";
 import { clock, shortDay } from "@/lib/email/format";
 import { MARKETS, marketByCode, type MarketCode } from "@/lib/markets";
-import { MODULES, USERS_PAGE } from "@/lib/modules";
+import { MODULES, OVERVIEW_PAGE, USERS_PAGE } from "@/lib/modules";
 import { zonedDay } from "@/lib/time";
 
 // What the frame shows for this user and market (plan 3.3, 4.3 and 8.3): only
@@ -34,6 +34,12 @@ export async function frameProps(viewer: Viewer, market?: MarketCode): Promise<F
 
   const href = (path: string) => `/${market}/${path}`;
   const groups: NavGroup[] = [];
+  if (canOpenOverview(viewer)) {
+    groups.push({
+      label: t("groups.overview"),
+      items: [{ href: href(OVERVIEW_PAGE.path), label: OVERVIEW_PAGE.name, icon: OVERVIEW_PAGE.icon }],
+    });
+  }
   const availability = MODULES.find((m) => m.group === "availability" && canOpenView(viewer, m.key));
   if (availability) {
     groups.push({

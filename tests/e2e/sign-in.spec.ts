@@ -14,13 +14,13 @@ test("someone with several markets chooses one after the code", async ({ browser
     await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
   }
   await page.getByRole("link", { name: /Sweden/ }).click();
-  await expect(page).toHaveURL(/\/se\/availability$/);
+  await expect(page).toHaveURL(/\/se\/overview$/);
 });
 
 test("someone with one market goes straight to their start page", async ({ browser }) => {
   const page = await signedInPage(browser, "viewer");
   await page.goto("/sign-in/market");
-  await expect(page).toHaveURL(/\/se\/availability$/);
+  await expect(page).toHaveURL(/\/se\/overview$/);
 });
 
 test("a wrong code is refused, and after 3 wrong codes the address has to wait", async ({ browser }) => {

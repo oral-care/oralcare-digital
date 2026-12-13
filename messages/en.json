@@ -211,7 +211,8 @@
       "comingSoon": "Coming soon",
       "admin": "Admin",
       "bookingStatistics": "Booking statistics",
-      "nps": "NPS"
+      "nps": "NPS",
+      "overview": "Overview"
     },
     "dataUpdatedToday": "Data updated today at {time}",
     "dataUpdatedOn": "Data updated {date} at {time}",
@@ -1028,6 +1029,225 @@
         "title": "Comments",
         "sub": "What the clinic's patients wrote, visits {from} to {to}."
       }
+    }
+  },
+  "overview": {
+    "title": "Clinic overview",
+    "lead": "Availability, online bookings, NPS and Google Analytics for every clinic, side by side. Open a clinic to see all of it in one place.",
+    "clinicLead": "{region} region. Availability, online bookings, NPS and Google Analytics for the clinic, in one place.",
+    "back": "Clinic overview",
+    "download": "Download Excel",
+    "period": "{from} to {to}, compared with {prevFrom} to {prevTo}. Availability is today, for the next 14 days.",
+    "periodNoBefore": "{from} to {to}. Availability is today, for the next 14 days.",
+    "worth": "Worth a look: {count, plural, one {# signal} other {# signals}} from {sources} of {total} sources",
+    "noData": {
+      "title": "No data for {market} yet",
+      "text": "{brand} is added when the clinics' booking system is connected."
+    },
+    "change": {
+      "same": "Same as the period before",
+      "new": "New this period",
+      "percent": "{change}% from {before}",
+      "points": "{change, plural, one {# point} other {# points}} from {before}"
+    },
+    "boxes": {
+      "availability": {
+        "title": "Availability",
+        "when": "Today, next 14 days",
+        "waiting": "Waiting time",
+        "treatments": "Online treatments",
+        "ofTotal": "{count} of {total}",
+        "notOnline": "Slots not online",
+        "open": "Open in Availability",
+        "online": "of {total} clinics online",
+        "status": "Good / Mixed / Low",
+        "short": "Short waiting time",
+        "clinics": "{count, plural, one {# clinic} other {# clinics}}"
+      },
+      "bookings": {
+        "title": "Online bookings",
+        "when": "The period",
+        "unit": "new bookings",
+        "per100": "Per 100 visits",
+        "failed": "Failed bookings",
+        "open": "Open in Booking statistics"
+      },
+      "nps": {
+        "title": "NPS",
+        "when": "Visits in the period",
+        "unit": "NPS, {average} out of 10",
+        "unitOnly": "NPS",
+        "answers": "Answers",
+        "detractors": "Detractors",
+        "open": "Open in NPS"
+      },
+      "ga": {
+        "title": "Google Analytics",
+        "when": "Shares",
+        "market": "Shares, the market",
+        "unit": "new patients",
+        "site": "Booked on oralcare.se",
+        "channel": "Most from",
+        "note": "Of new bookings, {from} to {to}. Fetched manually on {fetched}.",
+        "none": "Not fetched from Google Analytics yet.",
+        "noneClinic": "Not fetched per clinic yet."
+      }
+    },
+    "sources": {
+      "availability": "Availability",
+      "bookings": "Bookings",
+      "nps": "NPS"
+    },
+    "signals": {
+      "low": "Low availability",
+      "notOnline": "Not online on oralcare.se",
+      "noSlots14": "No slots in 14 days",
+      "noSlots14First": "No slots in 14 days, first slot {day}",
+      "longWait": "Long waiting time",
+      "slotsNotOnline": "{count} slots not online",
+      "bookingsDown": "New bookings ↓ {percent}% from {before}",
+      "failed": "{count} failed bookings",
+      "npsDown": "NPS ↓ {points} points, now {now}",
+      "detractors": "{count} detractors"
+    },
+    "attention": {
+      "title": "Needs attention",
+      "sub": "Clinics where two or more sources show something worth a look, the most first. Only facts from the sources, never a guessed cause.",
+      "sources": "{region} region · {count} of {total} sources",
+      "none": "No clinic stands out in two sources in this period.",
+      "all": "Show all {count} clinics",
+      "fewer": "Show the first {count}",
+      "count": "{count, plural, one {# signal} other {# signals}}"
+    },
+    "table": {
+      "title": "Every clinic",
+      "subClinics": "Click a row to open the clinic.",
+      "subRegions": "One row per region, counted on all its bookings and answers. Click a region to see its clinics.",
+      "rows": "Rows",
+      "clinics": "Clinics",
+      "regions": "Regions",
+      "chosen": "The chosen clinics",
+      "market": "All clinics",
+      "ofTotal": "{count} of {total}",
+      "notInLog": "Not online",
+      "noData": "No data",
+      "notFetched": "n/a",
+      "signalsCount": "{count, plural, one {# signal} other {# signals}}",
+      "statusMix": "{good} good, {mixed} mixed, {low} low, {notOnline} not online",
+      "shortOf": "{count} of {total} short",
+      "groups": {
+        "availability": "Availability",
+        "availabilityWhen": "Today, next 14 days",
+        "bookings": "Online bookings",
+        "bookingsWhen": "The period",
+        "nps": "NPS",
+        "npsWhen": "Visits in the period",
+        "ga": "Google Analytics",
+        "gaWhen": "Shares"
+      },
+      "columns": {
+        "name": "Clinic",
+        "region": "Region",
+        "availability": "Availability",
+        "wait": "Waiting time",
+        "online": "Online",
+        "created": "New",
+        "per100": "Per 100 visits",
+        "failed": "Failed",
+        "nps": "NPS",
+        "detractors": "Detractors",
+        "ga": "New patients",
+        "signals": "Signals"
+      },
+      "tips": {
+        "name": "Click a row to open the clinic's overview.",
+        "region": "Click a region to see its clinics.",
+        "availability": "The clinic's availability on oralcare.se today, as in Availability.",
+        "wait": "The clinic's waiting time on oralcare.se today, as in Availability.",
+        "online": "Treatments patients can book online on oralcare.se, of all in the booking menu.",
+        "created": "New bookings made online and confirmed by Muntra in the period, with the change from the period before.",
+        "per100": "New online bookings per 100 of the clinic's visits in Muntra in the period.",
+        "failed": "New bookings Muntra said no to in the period.",
+        "nps": "Share of 9 and 10 minus share of 0 to 6, from -100 to 100, with the change from the period before.",
+        "detractors": "Patients who scored 0 to 6.",
+        "ga": "New patients' share of new bookings in Google Analytics, when it has been fetched per clinic.",
+        "signals": "How many things stand out, from all sources.\\nOpen the clinic to see them.",
+        "regionAvailability": "The region's clinics by availability today.",
+        "regionWait": "The region's clinics with a short waiting time today.",
+        "regionNps": "NPS from all the region's answers, not an average of its clinics."
+      }
+    },
+    "treatments": {
+      "title": "By treatment",
+      "sub": "Each treatment with its slots on oralcare.se, its new online bookings and its NPS in the period.",
+      "notInMenu": "Not in the booking menu",
+      "few": "Few answers",
+      "columns": {
+        "treatment": "Treatment",
+        "site": "On oralcare.se",
+        "first": "First slot",
+        "created": "New online bookings",
+        "nps": "NPS",
+        "answers": "Answers"
+      },
+      "tips": {
+        "treatment": "oralcare.se's treatments and Muntra's booking types, grouped by name as in Booking statistics.",
+        "site": "The treatments in the booking menu and their availability today.",
+        "first": "When the first slot patients can book on oralcare.se is.",
+        "created": "New online bookings for the treatment in the period.",
+        "nps": "NPS for visits with the treatment in the period, with at least 10 answers.",
+        "answers": "Patients who answered with a score."
+      }
+    },
+    "weeks": {
+      "title": "Week by week",
+      "sub": "The last 8 weeks. A week that isn't whole is grey.",
+      "from": "Week from {day}",
+      "partial": "Not whole",
+      "columns": {
+        "week": "Week",
+        "created": "New online bookings",
+        "per100": "Per 100 visits",
+        "nps": "NPS",
+        "answers": "Answers"
+      },
+      "tips": {
+        "week": "Weeks from Monday.",
+        "created": "New online bookings in the week.",
+        "per100": "New online bookings per 100 visits in Muntra in the week.",
+        "nps": "NPS for the week's visits.",
+        "answers": "Patients who answered with a score."
+      }
+    },
+    "compare": {
+      "title": "Compared with the region and the market",
+      "sub": "The {region} region has {clinics, plural, one {# clinic} other {# clinics}}. The period's figures, and availability today.",
+      "region": "{region} region",
+      "market": "All clinics",
+      "per100": "New online bookings per 100 visits",
+      "per100Tip": "New online bookings per 100 visits in Muntra in the period.",
+      "failedShare": "Failed new bookings per 100 tries",
+      "failedShareTip": "New bookings Muntra said no to, per 100 tries.",
+      "nps": "NPS",
+      "npsTip": "From all answers, not an average of clinics.",
+      "average": "Average score",
+      "averageTip": "The average score from 0 to 10.",
+      "detractors": "Detractors per 100 answers",
+      "detractorsTip": "Patients who scored 0 to 6, per 100 answers.",
+      "rate": "Response rate",
+      "rateTip": "Patients who answered, of those who got the SMS.",
+      "good": "Good availability",
+      "goodTip": "Clinics with good availability today.",
+      "goodValue": "{count} of {total}",
+      "tips": {
+        "clinic": "The clinic.",
+        "region": "All clinics in the clinic's region together.",
+        "market": "All clinics in the market together."
+      }
+    },
+    "comments": {
+      "title": "What patients write",
+      "sub": "The clinic's comments, visits {from} to {to}."
     }
   }
 }
