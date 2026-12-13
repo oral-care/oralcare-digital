@@ -21,6 +21,7 @@ const DB_PORT = 54339;
 const ROLES = ["oc_migrator", "oc_collector", "oc_app", "oc_backup"] as const;
 
 const ALL_VIEWS = [
+  "overview",
   "availability",
   "booking-statistics",
   "nps",

@@ -5,7 +5,7 @@ import type { MarketCode } from "@/lib/markets";
 import { VIEW_CHOICES, viewOfPath } from "@/lib/modules";
 
 import { isGroupEmail, marketForEmail, normalizeEmail } from "./allowed-email";
-import { canOpenView, homePath, openMarkets, openViews, type Viewer } from "./permissions";
+import { canOpenOverview, canOpenView, homePath, openMarkets, openViews, type Viewer } from "./permissions";
 import { clientIp } from "./throttle";
 
 // Who may sign in, and what they may open (plan 3, 11 and 15.1).
@@ -68,18 +68,29 @@ describe("permissions", () => {
     expect(canOpenView(viewer(["nps"], ["se"]), "nps-comments")).toBe(false);
     expect(openViews(viewer(["nps-comments"], ["se"]))).toEqual([]);
     expect(homePath(viewer(["nps-comments"], ["se"]))).toBe("/no-access");
-    expect(VIEW_CHOICES.map((v) => v.key).slice(2, 4)).toEqual(["nps", "nps-comments"]);
+    expect(VIEW_CHOICES.map((v) => v.key).slice(3, 5)).toEqual(["nps", "nps-comments"]);
   });
 
-  it("starts on Clinic overview with two of its views, in the chosen market if it is theirs", () => {
-    const v = viewer(["nps", "availability"], ["dk", "se"]);
+  it("opens Clinic overview only with its tick and one of its views", () => {
+    expect(canOpenOverview(viewer(["overview", "booking-statistics"], ["se"]))).toBe(true);
+    expect(canOpenOverview(viewer(["availability", "booking-statistics", "nps"], ["se"]))).toBe(false);
+    expect(canOpenOverview(viewer(["overview", "funnel"], ["se"]))).toBe(false);
+    expect(openViews(viewer(["overview"], ["se"]))).toEqual([]);
+    expect(homePath(viewer(["overview"], ["se"]))).toBe("/no-access");
+    expect(VIEW_CHOICES[0]).toMatchObject({ key: "overview", name: "Clinic overview" });
+    expect(VIEW_CHOICES[0]?.needs).toEqual(["availability", "booking-statistics", "nps"]);
+  });
+
+  it("starts on Clinic overview for those who have it, in the chosen market if it is theirs", () => {
+    const v = viewer(["overview", "nps"], ["dk", "se"]);
     expect(openMarkets(v)).toEqual(["se", "dk"]);
     expect(homePath(v)).toBe("/se/overview");
     expect(homePath(v, "dk")).toBe("/dk/overview");
     expect(homePath(v, "no")).toBe("/se/overview");
   });
 
-  it("starts on the first view in menu order with fewer than two of Clinic overview's views", () => {
+  it("starts on the first view in menu order without Clinic overview", () => {
+    expect(homePath(viewer(["nps", "availability"], ["se"]))).toBe("/se/availability");
     const v = viewer(["tracking-framework", "availability"], ["dk", "se"]);
     expect(homePath(v)).toBe("/se/availability");
     expect(homePath(v, "dk")).toBe("/dk/availability");

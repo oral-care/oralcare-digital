@@ -17,9 +17,9 @@ type Errors = Partial<Record<string, string>>;
 
 /**
  * Checkboxes with "All", which is ticked exactly when every box is (plan 4.9).
- * A box with a parent, such as Comments under NPS, comes right after it, can
- * only be ticked when the parent is, and goes with it when the parent is
- * unticked.
+ * A box with a parent, such as Comments under NPS, comes right after it with
+ * an arrow. A box that needs others, such as Comments or Clinic overview, can
+ * only be ticked when one of them is, and goes when the last of them does.
  */
 function Checks<K extends string>({
   label,
@@ -31,7 +31,7 @@ function Checks<K extends string>({
 }: {
   label: string;
   allLabel: string;
-  options: { key: K; name: string; parent?: K }[];
+  options: { key: K; name: string; parent?: K; needs?: readonly K[] }[];
   value: K[];
   onChange: (next: K[]) => void;
   error?: string;
@@ -57,12 +57,13 @@ function Checks<K extends string>({
       {name}
     </label>
   );
-  const toggle = (key: K) =>
-    onChange(
-      value.includes(key)
-        ? value.filter((v) => v !== key && options.find((o) => o.key === v)?.parent !== key)
-        : [...value, key],
-    );
+  const missing = (o: { needs?: readonly K[] }, ticked: K[]) =>
+    Boolean(o.needs && !o.needs.some((n) => ticked.includes(n)));
+  const toggle = (key: K) => {
+    if (!value.includes(key)) return onChange([...value, key]);
+    const rest = value.filter((v) => v !== key);
+    onChange(rest.filter((v) => !missing(options.find((o) => o.key === v) ?? {}, rest)));
+  };
   return (
     <fieldset>
       <legend className={EYEBROW}>{label}</legend>
@@ -75,7 +76,7 @@ function Checks<K extends string>({
             value.includes(o.key),
             () => toggle(o.key),
             Boolean(o.parent),
-            Boolean(o.parent && !value.includes(o.parent)),
+            missing(o, value),
           ),
         )}
       </div>

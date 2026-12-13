@@ -61,7 +61,7 @@ export default async function Users({ params }: { params: Promise<{ market: stri
   return (
     <UsersPage
       rows={rows}
-      views={VIEW_CHOICES.map((v) => ({ key: v.key, name: v.name, parent: v.parent }))}
+      views={VIEW_CHOICES.map((v) => ({ key: v.key, name: v.name, parent: v.parent, needs: v.needs }))}
       markets={MARKETS.map((m) => ({ code: m.code, name: m.name, domain: m.emailDomain }))}
       actions={{ invite: inviteAction, update: updateAction, remove: removeAction }}
     />

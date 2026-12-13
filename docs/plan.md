@@ -89,12 +89,12 @@ Appen byggs från början för Vercel Pro och ett privat repo, men driftsätts f
 
 ### 3.3 Vyer, marknader och roller
 
-- **Vyer:** Availability, Booking statistics, NPS, Funnel, Tracking Framework och Monitoring, med nycklarna `availability`, `booking-statistics`, `nps`, `funnel`, `tracking-framework` och `monitoring`, samma som i adresserna. Under NPS finns dessutom Comments med nyckeln `nps-comments`, för patienternas kommentarer (avsnitt 4.16). Comments går bara att ha tillsammans med NPS. En användare kan bara öppna de vyer admin har bockat i. Menyn visar bara dem, och servern kontrollerar vyn vid varje anrop.
+- **Vyer:** Availability, Booking statistics, NPS, Funnel, Tracking Framework och Monitoring, med nycklarna `availability`, `booking-statistics`, `nps`, `funnel`, `tracking-framework` och `monitoring`, samma som i adresserna. Under NPS finns dessutom Comments med nyckeln `nps-comments`, för patienternas kommentarer (avsnitt 4.16). Comments går bara att ha tillsammans med NPS. Clinic overview har nyckeln `overview` (avsnitt 4.18) och går bara att ha tillsammans med minst en av Availability, Booking statistics och NPS. En användare kan bara öppna de vyer admin har bockat i. Menyn visar bara dem, och servern kontrollerar vyn vid varje anrop.
 - **Marknader:** en användare ser bara sina marknader. Den som har en marknad kommer direkt in efter koden. Den som har flera väljer marknad efter koden och byter i väljaren högst upp i menyn. Marknader utan behörighet syns gråa i väljaren och går inte att öppna.
 - **Roller:** viewer läser. Admin kan dessutom bjuda in, ändra och ta bort användare.
 - **"All views" och "All markets"** sparas som en rad per vy och marknad, så att en ny modul eller marknad aldrig öppnas för någon av sig själv. Därför har ingen Comments från start, inte heller admin, förrän en admin bockar i den.
-- **Startsida:** Clinic overview för den som har minst två av Availability, Booking statistics och NPS, annars den första vyn användaren har. Har användaren ingen vy visas "You don't have access to any views".
-- **Clinic overview** har ingen egen bock. Den syns för den som har minst en av Availability, Booking statistics och NPS, och visar bara delarna från de vyer användaren har (avsnitt 4.18).
+- **Startsida:** Clinic overview för den som har den, annars den första vyn användaren har. Har användaren ingen vy visas "You don't have access to any views".
+- **Clinic overview** har en egen bock och syns bara för den som har den. Den visar bara delarna från de vyer användaren har (avsnitt 4.18).
 
 ### 3.4 Inbjuda, ändra och ta bort
 
@@ -234,7 +234,7 @@ Funnel, Tracking Framework och Monitoring visas i menyn under Coming soon, med g
 
 - Texten "Who can sign in, which views they can open and which markets they see." och knappen "+ Invite user".
 - Lista: User (initialer, namn och e-post), Access ("All views" eller vyerna), Markets ("All markets" eller marknaderna), Role, Last sign-in (till exempel "Today 09:20", "Mon 26 Oct" eller "Invited, not signed in yet"), och en penna och en papperskorg per rad. Den egna raden saknar papperskorg, men pennan står på samma plats.
-- Formuläret "Invite user" och "Edit {namn}" öppnas ovanför listan: First name, Last name, E-mail (låst och grå vid ändring), Access och Markets som kryssrutor där "All" bockar i eller ur alla och är ibockad exakt när alla är det, med Comments direkt efter NPS, markerad med en pil, bara möjlig att bocka i när NPS är ibockad och urbockad när NPS bockas ur, Role (Viewer eller Admin, låst för den egna rollen med texten "You can't change your own role.") och knapparna Cancel och Send invitation eller Save changes. Domänen i e-postadressen bockar i sin marknad.
+- Formuläret "Invite user" och "Edit {namn}" öppnas ovanför listan: First name, Last name, E-mail (låst och grå vid ändring), Access och Markets som kryssrutor där "All" bockar i eller ur alla och är ibockad exakt när alla är det, med Clinic overview först, bara möjlig att bocka i när minst en av Availability, Booking statistics och NPS är ibockad och urbockad när den sista av dem bockas ur, med Comments direkt efter NPS, markerad med en pil, bara möjlig att bocka i när NPS är ibockad och urbockad när NPS bockas ur, Role (Viewer eller Admin, låst för den egna rollen med texten "You can't change your own role.") och knapparna Cancel och Send invitation eller Save changes. Domänen i e-postadressen bockar i sin marknad.
 - **Kontroller innan något sparas,** med ett felmeddelande vid fältet: förnamn, efternamn och en giltig e-postadress krävs, minst en vy och en marknad krävs, och en adress som redan har ett konto eller en inbjudan går inte att bjuda in igen.
 - Ta bort öppnar en dialog: "Remove {namn}?", texten "{namn} is signed out right away and can no longer sign in. To give access again, invite {adress} again.", Cancel och Remove user. Markören börjar på Cancel. Esc och klick utanför stänger.
 
@@ -392,7 +392,7 @@ Download Excel skapar filen när man klickar, av de senaste siffrorna, med den v
 
 ### 4.18 Clinic overview
 
-Överst i menyn, i gruppen Overview. För klinikchefer och landschefer: allt per klinik på ett ställe, med det som sticker ut först och länkar vidare till varje vy. Bara fakta från källorna, aldrig en gissad orsak. Filtren är Clinics, Regions och Period, och sidan har knappen Download Excel (avsnitt 4.17). Den som saknar en av vyerna ser inte den delen, och inte heller den källans signaler.
+Överst i menyn, i gruppen Overview, för den som har bocken Clinic overview (avsnitt 3.3). För klinikchefer och landschefer: allt per klinik på ett ställe, med det som sticker ut först och länkar vidare till varje vy. Bara fakta från källorna, aldrig en gissad orsak. Filtren är Clinics, Regions och Period, och sidan har knappen Download Excel (avsnitt 4.17). Den som saknar en av vyerna ser inte den delen, och inte heller den källans signaler.
 
 - **Rutorna:** en per källa, för klinikerna i filtret och med länk till vyn. Availability i dag och de närmaste 14 dagarna: kliniker online av alla, fördelningen Good, Mixed, Low och Not online, kliniker med kort väntetid och tider som inte är online. Online bookings i perioden: nya bokningar med förändringen, per 100 besök och misslyckade. NPS för besöken i perioden: NPS med förändringen i poäng, snittbetyget, svar och detractors. Google Analytics: andelen nya patienter och var de bokade, med perioden och hämtdagen, som andelar.
 - **Needs attention:** kliniker där minst två källor, eller minst tre signaler, visar något, flest först och högst 8 innan "Show all". Signalerna: Availability Low, Not online, inga tider på 14 dagar, lång väntetid och minst 10 tider som inte är online. Bookings nya bokningar ned 30 % eller mer från minst 10, och minst 5 misslyckade. NPS ned minst 5 poäng, och minst 4 detractors. Varje signal visar sin källa.
@@ -774,6 +774,7 @@ Giltighetstider får inte överlappa (exclusion constraints med `btree_gist`). I
 
 - **`external`** på `users` visar att adressen ligger utanför koncernens domäner. Den styr inte vilka vyer kontot får. `user_view` har kvar kolumnen `external` med en främmande nyckel till `users (id, external)` och `ON UPDATE CASCADE`. Regeln `CHECK (NOT external OR view = 'tracking-framework')` är borttagen.
 - **`nps-comments`** läggs till i regeln för vyernas nycklar på `user_view` med en expand-migrering. Ingen rad läggs till, så ingen får Comments av sig själv.
+- **`overview`** läggs till i samma regel med en expand-migrering. Clinic overview fanns redan för alla med minst en av Availability, Booking statistics och NPS, så migreringen ger just dem `overview`, även obesvarade inbjudningar. Ingen förlorar något, och admin bockar ur den för den som inte ska ha den.
 - `sessions`, `accounts`, `user_view` och `user_market` har `ON DELETE CASCADE` från `users`. `audit_event` har ingen främmande nyckel, så loggen finns kvar när en användare tas bort.
 - Better Auth lägger tabellerna i ett eget schema med Drizzle-adapterns `schemaName` (ett fel kring det rättades i 1.7.14). Ett test i steg 3 bekräftar det. Annars ligger tabellerna i `public` med rättigheter per tabell.
 
@@ -1162,9 +1163,9 @@ Mot `next build` och `next start` med en testdatabas med påhittad data, och en 
 
 - **Logga in:** e-post, kod, val av marknad, direkt in med en marknad, fel kod, spärr, och samma svar för en adress som inte är inbjuden.
 - **Behörighet:** menyn visar bara användarens vyer, och en länk till en annan vy eller marknad skickar till startsidan. En klinik från en annan marknad ger 404. Ett externt konto når de vyer det har fått, även Availability.
-- **Users:** bjuda in, ändra och ta bort, låst e-post, låst egen roll och dialogen. Comments går bara att bocka i med NPS.
+- **Users:** bjuda in, ändra och ta bort, låst e-post, låst egen roll och dialogen. Comments går bara att bocka i med NPS, och Clinic overview bara med minst en av Availability, Booking statistics och NPS.
 - **Comments:** syns i menyn, på NPS-sidan och på klinikens sida bara för den som har den. Utan den ger `/{marknad}/nps/comments` startsidan.
-- **Clinic overview:** rutorna, Needs attention, tabellen per klinik och per region, klinikens sida, att en vy användaren saknar inte syns, och startsidan för den som har flera vyer.
+- **Clinic overview:** rutorna, Needs attention, tabellen per klinik och per region, klinikens sida, att en vy användaren saknar inte syns, startsidan för den som har Clinic overview, och att den som saknar bocken varken ser den i menyn eller kan öppna den.
 - **Sidorna:** korten, Month ahead, grafen, tabellerna, sortering, filtren (region väljer kliniker, kalendern för Custom period), förklaringarna vid hovring, klinikens sida, Patient vs Muntra, Coming soon, `/`, `/{marknad}` och `/no-access`.
 - **Bannern** när datan är för gammal.
 - **Skärmbilder** av en dialog och en filtermeny som kontroll av avstånden.

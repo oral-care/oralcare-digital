@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { Client, Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 
@@ -125,6 +128,16 @@ describe("inviting", () => {
     });
   });
 
+  it("refuses Comments without NPS, and Clinic overview without one of its views", async () => {
+    expect(await invite("sam@oralcare.se", { views: ["availability", "nps-comments"] })).toMatchObject({
+      errors: { views: "users.errors.subView" },
+    });
+    expect(await invite("sam@oralcare.se", { views: ["overview", "funnel"] })).toMatchObject({
+      errors: { views: "users.errors.overview" },
+    });
+    expect(await invite("sam@oralcare.se", { views: ["overview", "nps"] })).toEqual({ ok: true });
+  });
+
   it("lifts the suppression of an address an admin invites again", async () => {
     await owner.query(
       "INSERT INTO auth.email_suppression (email, reason) VALUES ('sam@oralcare.se', 'bounce')",
@@ -173,9 +186,11 @@ describe("the first sign-in", () => {
 
   it("gives an address outside the group every view of its invitation", async () => {
     const views = [
+      "overview",
       "availability",
       "booking-statistics",
       "nps",
+      "nps-comments",
       "funnel",
       "tracking-framework",
       "monitoring",
@@ -329,5 +344,45 @@ describe("who gets a code", () => {
     );
     expect(await deliver("ada@oralcare.se")).toBe("paused");
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("Clinic overview's own tick", () => {
+  // The data part of the migration that adds the key (plan 10.2), run again.
+  // It only adds what is missing, so a second run changes nothing.
+  const backfill = readFileSync(
+    path.join(process.cwd(), "migrations/20261213171348_overview-view.sql"),
+    "utf8",
+  )
+    .split("--> statement-breakpoint")
+    .map((sql) => sql.trim())
+    .filter((sql) => /^(INSERT|UPDATE)/.test(sql));
+
+  it("goes to everyone who already saw Clinic overview, open invitations too, and nobody else", async () => {
+    expect(backfill).toHaveLength(2);
+    await createUser("sam", "sam@oralcare.se", "viewer");
+    await createUser("kim", "kim@agency.example", "viewer", true);
+    await createUser("fia", "fia@oralcare.se", "viewer");
+    await owner.query(
+      `INSERT INTO auth.user_view (user_id, view, external) VALUES
+       ('sam', 'availability', false), ('sam', 'nps', false), ('kim', 'nps', true), ('fia', 'funnel', false)`,
+    );
+    await owner.query(
+      `INSERT INTO auth.invitation (email, first_name, last_name, role, views, markets) VALUES
+       ('new@oralcare.se', 'New', 'Person', 'viewer', '{booking-statistics}', '{se}'),
+       ('other@oralcare.se', 'Other', 'Person', 'viewer', '{monitoring}', '{se}')`,
+    );
+    // Twice: the second run must change nothing.
+    for (let run = 0; run < 2; run++) for (const sql of backfill) await owner.query(sql);
+    expect(
+      await rows("SELECT user_id, external FROM auth.user_view WHERE view = 'overview' ORDER BY user_id"),
+    ).toEqual([
+      { user_id: "kim", external: true },
+      { user_id: "sam", external: false },
+    ]);
+    expect(await rows("SELECT email, views FROM auth.invitation ORDER BY email")).toEqual([
+      { email: "new@oralcare.se", views: ["booking-statistics", "overview"] },
+      { email: "other@oralcare.se", views: ["monitoring"] },
+    ]);
   });
 });
