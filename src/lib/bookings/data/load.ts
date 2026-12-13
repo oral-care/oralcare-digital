@@ -14,16 +14,27 @@ import type { Comment } from "@/lib/nps/comments";
 import { memory } from "@/lib/remember";
 import { zonedDay } from "@/lib/time";
 
-import { readBookings, readComments, readNps, type BookingSource, type NpsSource } from "./source";
+import { runtimeStore } from "./shared-store";
+import {
+  readBookings,
+  readComments,
+  readNps,
+  SOURCE_VERSION,
+  type BookingSource,
+  type NpsSource,
+} from "./source";
 
 // What Booking statistics and NPS need (plan 4.15, 4.16 and 6.7): the market's
 // clinics with their Muntra id and region, and the counts read from
 // oralcare.se's database. Each function checks the viewer, the market and the
-// view itself, once per request. The counts are kept in memory per market
-// (plan 6.7): for five minutes as they are, and up to an hour as the answer
-// while they are read again in the background, so moving between pages,
-// filters and periods seldom waits for oralcare.se's database. The comments
-// are read each time and never kept.
+// view itself, once per request. The counts are kept per market (plan 6.7):
+// in this instance's memory, and in Vercel's Runtime Cache, which every
+// instance reaches and which outlives a deployment. Younger than five minutes
+// they are used as they are; older, up to an hour in memory and a day in the
+// Runtime Cache, they are shown at once while they are read again in the
+// background. So moving between pages, a new instance and a new deployment
+// seldom wait for oralcare.se's database. The comments are read each time and
+// never kept.
 
 export type BookingClinic = { id: number; name: string; region: string; epr: string | null };
 export type Registry = {
@@ -77,7 +88,13 @@ export type Loaded<T> =
   | { kind: "error"; registry: Registry }
   | { kind: "ok"; registry: Registry; source: T };
 
-const remember = memory(5 * 60_000, 60 * 60_000, waitUntil);
+const remember = memory({
+  freshMs: 5 * 60_000,
+  staleMs: 60 * 60_000,
+  shared: runtimeStore("oralcare-digital"),
+  sharedStaleMs: 24 * 60 * 60_000,
+  defer: waitUntil,
+});
 
 /** `key` names what is kept in memory; null reads every time. */
 async function load<T>(
@@ -94,7 +111,7 @@ async function load<T>(
     const source =
       key === null
         ? await read(bookingLogQuery(pool), reg)
-        : await remember(`${key}:${market}`, () => read(bookingLogQuery(pool), reg));
+        : await remember(`${key}:${market}:v${SOURCE_VERSION}`, () => read(bookingLogQuery(pool), reg));
     return { kind: "ok", registry: reg, source };
   } catch (error) {
     // Only a code is logged, never the source's message (plan 12).

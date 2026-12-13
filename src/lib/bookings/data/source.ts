@@ -75,6 +75,12 @@ const failureRow = z.object({
   code: z.string().max(40).nullable(),
 });
 
+/**
+ * The shape of BookingSource and NpsSource. Raise it when either changes, so
+ * figures an earlier release left in the shared store are not used (plan 6.7).
+ */
+export const SOURCE_VERSION = 1;
+
 export type BookingSource = {
   days: BookingDay[];
   types: BookingTypeDay[];
