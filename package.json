@@ -70,11 +70,11 @@
     "husky": "9.1.7",
     "lint-staged": "16.4.0",
     "prettier": "3.9.6",
-    "shadcn": "4.21.0",
+    "shadcn": "4.24.1",
     "tailwindcss": "4.3.3",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "vercel": "65.5.0",
+    "vercel": "68.9.0",
     "vitest": "5.0.5"
   },
   "lint-staged": {

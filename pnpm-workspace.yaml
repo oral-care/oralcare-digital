@@ -35,3 +35,10 @@ overrides:
   cross-spawn@<7.1.1: "^7.1.1"
   # ws is an optional peer of @vercel/functions; 8.22.0 has GHSA-37g9-w4hg-h9qr.
   ws@<8.23.0: "^8.23.0"
+  # The vercel CLI runs its native binary on macOS, Linux and Windows. Its JS
+  # fallback @vercel/cli-support is only for other systems (its os field leaves
+  # these three out), so it never installs here or in CI. It pins tar 7.5,
+  # undici 5, js-yaml 4.1, smol-toml 1.5, glob 13, minimatch 10, path-to-regexp
+  # 8.3, ajv 8.6 and @fastify/busboy 2 with 67 advisories, among them the
+  # critical GHSA-23hp-3jrh-7fpw in tar. Removing it changes nothing that runs.
+  "vercel>@vercel/cli-support": "-"
