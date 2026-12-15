@@ -3,6 +3,7 @@ import { REQUIRED_SCHEMA } from "@/lib/db/schema-version";
 import { marketByCode, type MarketCode } from "@/lib/markets";
 import { zonedDay, zonedHour, zonedParts } from "@/lib/time";
 
+import { checkFailedBookings } from "../bookings/failed";
 import { saveAlerts, sendPendingAlerts } from "../runtime/alert-mail";
 import { withClient } from "../runtime/db";
 import { codeVersion, type JobEnv } from "../runtime/env";
@@ -22,7 +23,8 @@ import { OralcareSe } from "./sources/web/oralcare-se";
 
 // One measurement for one market (plan 6.1): lock, registry, both sources,
 // comparison, and everything saved in one transaction with the run marked as
-// succeeded. Alerts are saved as pending and sent afterwards (plan 8.1).
+// succeeded. Meanwhile the booking log's new failed bookings are read (plan
+// 6.7). Alerts are saved as pending and sent afterwards (plan 8.1).
 
 export const AVAILABILITY_JOB = "availability";
 
@@ -128,6 +130,8 @@ async function measureAndLog(input: RunInput): Promise<JobOutcome> {
   });
   if (!lock.acquired) return lock.outcome;
   const { runId, countryId } = lock;
+  // Read while the measurement runs, so it adds no time to the call (plan 6.7).
+  const failedBookings = findFailedBookings(input, countryId, runId);
 
   try {
     const ok = await measure({
@@ -159,6 +163,27 @@ async function measureAndLog(input: RunInput): Promise<JobOutcome> {
       }
     });
     return { status: "failed", runId };
+  } finally {
+    await failedBookings;
+  }
+}
+
+/** Never throws: a booking log that can't be read leaves the measurement as it is (plan 6.7). */
+async function findFailedBookings(input: RunInput, countryId: number, runId: number): Promise<void> {
+  try {
+    await checkFailedBookings({
+      collectorUrl: input.env.DATABASE_URL_COLLECTOR,
+      bookingLogUrl: input.env.DATABASE_URL_BOOKING_LOG,
+      market: input.market,
+      countryId,
+      runId,
+      now: input.now,
+      timeZone: marketByCode(input.market).timeZone,
+    });
+  } catch (error) {
+    // Only a code is logged, never the source's message (plan 12).
+    const code = error instanceof Error && "code" in error ? String(error.code) : "unknown";
+    console.error(`booking_log.read_failed ${code}`);
   }
 }
 

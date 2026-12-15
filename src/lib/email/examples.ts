@@ -20,6 +20,18 @@ const PAYLOADS: Record<AlertType, Record<string, unknown>[]> = {
   treatment_not_online: [{ clinic: "Example Clinic Norr", treatment: "Akut undersökning", slots: 81 }],
   treatment_withdrawn: [{ treatment: "Konsultation aligner" }],
   slots_not_online: [{ clinic: "Example Clinic Söder", treatment: "Tandhygienistbehandling", slots: 12 }],
+  bookings_failed: [
+    {
+      clinic: "Example Clinic Väst",
+      count: 3,
+      attempts: [
+        { at: "2026-10-30T21:40:12.000000Z", kind: "create", code: "muntra_422" },
+        { at: "2026-10-31T05:12:40.000000Z", kind: "reschedule", code: "muntra_422" },
+        { at: "2026-10-31T06:05:03.000000Z", kind: "create", code: "muntra_422" },
+      ],
+      last: "2026-10-31T06:05:03.000000Z",
+    },
+  ],
   max_lead_changed: [{ before: 90, after: 60 }],
   window_anomaly: [{ clinics: 4 }],
   format: [
