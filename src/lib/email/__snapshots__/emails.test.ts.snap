@@ -42,11 +42,11 @@ You get this e-mail because an admin invited you to Oral Care Digital.",
 
 exports[`e-mails > 3-alert-every-type reads as before 1`] = `
 {
-  "preheader": "14 new alerts from the 22:04 measurement.",
-  "subject": "The 10:00 measurement failed, and 13 more alerts",
+  "preheader": "15 new alerts from the 22:04 measurement.",
+  "subject": "The 10:00 measurement failed, and 14 more alerts",
   "text": "MEASURED ON FRI 30 OCT AT 22:04
 
-14 new alerts
+15 new alerts
 
 * The 10:00 measurement failed
   The retry at 11:12 also failed. Error: http_503.
@@ -66,6 +66,8 @@ exports[`e-mails > 3-alert-every-type reads as before 1`] = `
   It is no longer in the booking menu.
 * 12 slots not online at Example Clinic Söder
   Tandhygienistbehandling: slots in Muntra that patients can't book on oralcare.se, in two measurements in a row.
+* 3 bookings failed at Example Clinic Väst
+  New booking on Fri 30 Oct at 22:40, reschedule at 06:12 and new booking at 07:05. Muntra said no (422).
 * oralcare.se now takes bookings 60 days ahead
   It was 90 days.
 * Muntra shows early slots that oralcare.se doesn't

@@ -11,6 +11,7 @@ export const MEASUREMENT_ALERTS = [
   "treatment_not_online",
   "treatment_withdrawn",
   "slots_not_online",
+  "bookings_failed",
   "max_lead_changed",
   "window_anomaly",
   "format",

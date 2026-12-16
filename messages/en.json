@@ -127,6 +127,21 @@
       "headline": "{slots, plural, one {# slot} other {# slots}} not online at {clinic}",
       "fact": "{treatment}: slots in Muntra that patients can't book on oralcare.se, in two measurements in a row."
     },
+    "bookings_failed": {
+      "headline": "{count, plural, one {# booking failed} other {# bookings failed}} at {clinic}",
+      "fact": "{attempts}. {reason}",
+      "attempt": "{kind} at {time}",
+      "attemptOtherDay": "{kind} on {day} at {time}",
+      "more": "{count} more",
+      "kinds": {
+        "create": "new booking",
+        "reschedule": "reschedule",
+        "cancel": "cancellation"
+      },
+      "reason422": "Muntra said no (422).",
+      "reasonCodes": "Muntra's codes: {codes}.",
+      "reasonNone": "No code was logged."
+    },
     "max_lead_changed": {
       "headline": "oralcare.se now takes bookings {after} days ahead",
       "fact": "It was {before} days."

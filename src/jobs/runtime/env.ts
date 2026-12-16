@@ -9,6 +9,8 @@ const jobEnvSchema = z.object({
   CRON_SECRET: cronSecret,
   DATABASE_URL_COLLECTOR: databaseUrl,
   DATABASE_URL_APP: databaseUrl,
+  // The read role to oralcare.se's database, for failed bookings (plan 6.7). Skipped until set.
+  DATABASE_URL_BOOKING_LOG: databaseUrl.optional(),
   // Until it is set, alerts and the summary wait as pending (plan 8.1).
   RESEND_API_KEY: z.string().startsWith("re_").min(20).optional(),
 });
