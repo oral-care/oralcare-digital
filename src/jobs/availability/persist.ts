@@ -104,6 +104,39 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
     return id;
   };
 
+  const clinicIds = async () =>
+    new Map(
+      (
+        await client.query<{ id: number; epr_id: string }>(
+          `SELECT c.id, e.external_id AS epr_id FROM core.clinic c
+           JOIN core.clinic_external_id e ON e.clinic_id = c.id AND e.source_system_id = $2 AND upper_inf(e.valid_during)
+           WHERE c.country_id = $1`,
+          [countryId, eprSourceId],
+        )
+      ).rows.map((r) => [r.epr_id, r.id]),
+    );
+  const lookup = (ids: Map<string, number>) => (eprId: string) => {
+    const id = ids.get(eprId);
+    if (id === undefined) throw new Error(`Clinic ${eprId} is missing`);
+    return id;
+  };
+
+  // Slugs that change are ended before any slug is added, so one that moves to
+  // another clinic, such as the same clinic under a new Muntra id, is free when
+  // it is added again (clinic_external_id_value_no_overlap). Only stored
+  // clinics change slug, so their ids are known before new clinics go in.
+  const slugRows: { clinic_id: number; slug: string | null }[] = [];
+  if (writes.clinicSlugs.length > 0) {
+    const stored = lookup(await clinicIds());
+    for (const w of writes.clinicSlugs) slugRows.push({ clinic_id: stored(w.eprId), slug: w.slug });
+    await client.query(
+      `UPDATE core.clinic_external_id SET ${END_CURRENT}
+       WHERE source_system_id = $1 AND upper_inf(valid_during)
+         AND clinic_id IN (SELECT clinic_id FROM jsonb_to_recordset($2::jsonb) AS x(clinic_id int))`,
+      [webSourceId, json(slugRows)],
+    );
+  }
+
   // A new clinic is a few rows at once, so its id never has to be matched up afterwards.
   for (const clinic of writes.newClinics) {
     await client.query(
@@ -125,34 +158,13 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
     );
   }
 
-  const clinicIds = new Map(
-    (
-      await client.query<{ id: number; epr_id: string }>(
-        `SELECT c.id, e.external_id AS epr_id FROM core.clinic c
-         JOIN core.clinic_external_id e ON e.clinic_id = c.id AND e.source_system_id = $2 AND upper_inf(e.valid_during)
-         WHERE c.country_id = $1`,
-        [countryId, eprSourceId],
-      )
-    ).rows.map((r) => [r.epr_id, r.id]),
-  );
-  const clinic = (eprId: string) => {
-    const id = clinicIds.get(eprId);
-    if (id === undefined) throw new Error(`Clinic ${eprId} is missing`);
-    return id;
-  };
+  const clinic = lookup(await clinicIds());
 
-  if (writes.clinicSlugs.length > 0) {
-    const rows = writes.clinicSlugs.map((w) => ({ clinic_id: clinic(w.eprId), slug: w.slug }));
-    await client.query(
-      `UPDATE core.clinic_external_id SET ${END_CURRENT}
-       WHERE source_system_id = $1 AND upper_inf(valid_during)
-         AND clinic_id IN (SELECT clinic_id FROM jsonb_to_recordset($2::jsonb) AS x(clinic_id int))`,
-      [webSourceId, json(rows)],
-    );
+  if (slugRows.length > 0) {
     await client.query(
       `INSERT INTO core.clinic_external_id (clinic_id, source_system_id, external_id)
        SELECT clinic_id, $1, slug FROM jsonb_to_recordset($2::jsonb) AS x(clinic_id int, slug text) WHERE slug IS NOT NULL`,
-      [webSourceId, json(rows)],
+      [webSourceId, json(slugRows)],
     );
   }
   if (writes.clinicNames.length > 0) {

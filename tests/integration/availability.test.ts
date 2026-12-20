@@ -384,4 +384,44 @@ describe("a day of measurements", () => {
     );
     expect(log?.details).toMatchObject({ activationFetched: false });
   });
+
+  it("moves a slug to a new Muntra id: the old clinic's slug ends before the new clinic gets it", async () => {
+    // oralcare.se now lists the clinic's slug with another Muntra id, only in
+    // the clinic list. The old id is gone from the web and measured on in Muntra.
+    const changed = fixtureRegistry();
+    const moved = { ...changed.clinics[0]!, eprId: "9998", slug: "ny-klinik", name: "Ny klinik" };
+    changed.clinics = [...changed.clinics, moved];
+    changed.selectable.set(CHECKUP, changed.selectable.get(CHECKUP)!.slice(0, 2));
+    changed.treatments = changed.treatments.filter((t) => t.internalKey !== WHITENING);
+    changed.selectable.delete(WHITENING);
+    changed.maxLeadDays = 60;
+    web.registry = changed;
+
+    expect(await run("2026-11-06T21:10:00Z")).toMatchObject({ status: "succeeded" });
+    const runId = runIds["2026-11-06T21:10:00Z"]!;
+
+    const slugs = await rows<{ epr_id: string; current: boolean }>(
+      `SELECT m.external_id AS epr_id, upper_inf(w.valid_during) AS current
+       FROM core.clinic_external_id w
+       JOIN core.source_system ws ON ws.id = w.source_system_id AND ws.key = 'oralcare_se'
+       JOIN core.clinic_external_id m ON m.clinic_id = w.clinic_id AND upper_inf(m.valid_during)
+       JOIN core.source_system ms ON ms.id = m.source_system_id AND ms.key = 'muntra'
+       WHERE w.external_id = 'ny-klinik' ORDER BY m.external_id`,
+    );
+    expect(slugs).toEqual([
+      { epr_id: "9998", current: true },
+      { epr_id: "9999", current: false },
+    ]);
+    const events = await rows<{ kind: string; epr_id: string }>(
+      `SELECT x.kind, e.external_id AS epr_id FROM availability.change_event x
+       JOIN core.clinic_external_id e ON e.clinic_id = x.clinic_id AND upper_inf(e.valid_during)
+         AND e.source_system_id = (SELECT id FROM core.source_system WHERE key = 'muntra')
+       WHERE x.to_run_id = $1 AND x.kind IN ('clinic_added', 'clinic_removed') ORDER BY x.kind`,
+      [runId],
+    );
+    expect(events).toEqual([
+      { kind: "clinic_added", epr_id: "9998" },
+      { kind: "clinic_removed", epr_id: "9999" },
+    ]);
+  });
 });

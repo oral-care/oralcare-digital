@@ -538,7 +538,7 @@ Sparas som fakta, utan bedömning. Används som markeringar i graferna, i larm o
 | oralcare.se | Gränsen för hur långt fram man kan boka ändras                                 |
 | Muntra      | En klinik får eller tappar en behandling aktiverad                             |
 
-Varje ändring sparar värdet före och efter, mellan vilka mätningar den skedde, och hur många tider Muntra hade då. En borttagen behandling ger "Not offered", aldrig 0. Inget tas bort: en klinik som försvinner från oralcare.se får ett slutdatum på sitt oralcare.se-id och mäts vidare i Muntra. Den första mätningen fyller bara registret och ger inga ändringar. Ändringar i Muntras lista räknas bara mot en tidigare läsning av listan.
+Varje ändring sparar värdet före och efter, mellan vilka mätningar den skedde, och hur många tider Muntra hade då. En borttagen behandling ger "Not offered", aldrig 0. Inget tas bort: en klinik som försvinner från oralcare.se får ett slutdatum på sitt oralcare.se-id och mäts vidare i Muntra. Visar oralcare.se en kliniks slug med ett annat Muntra-id är det en borttagen och en tillagd klinik: det gamla id:t får slutdatum på sin slug innan det nya får den, i samma transaktion. Den första mätningen fyller bara registret och ger inga ändringar. Ändringar i Muntras lista räknas bara mot en tidigare läsning av listan.
 
 ### 6.6 Last och hänsyn
 
