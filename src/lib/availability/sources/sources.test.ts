@@ -10,7 +10,9 @@ import {
   readClinicsForTreatment,
   readMaxLeadDays,
   readSlots,
+  readTreatmentList,
   SourceFormatError,
+  withListedTreatments,
 } from "./oralcare-se";
 
 // Recorded, sanitized answers from 2026-10-31 (tests/fixtures). The fixtures
@@ -46,6 +48,40 @@ describe("oralcare.se pages", () => {
       "slug",
     ]);
     expect(JSON.stringify(clinics)).not.toMatch(/Test|Person|\+46/);
+  });
+
+  it("reads every active treatment on /behandlingar with its Muntra id, once each", () => {
+    const listed = readTreatmentList(fixture("oralcare-se", "behandlingar.html"));
+    expect(listed.map((t) => t.eprTreatmentId)).toEqual(["23", "1", "9", "886", "887", "841"]);
+    expect(listed[4]).toEqual({
+      eprTreatmentId: "887",
+      slug: "tandhygienistbehandling-befintlig",
+      name: "Tandhygienistbehandling befintlig patient",
+    });
+    expect(() => readTreatmentList("<html></html>")).toThrow(SourceFormatError);
+  });
+
+  it("adds the active treatments that aren't in the booking menu, keyed by their Muntra id", () => {
+    const menu = [
+      { internalKey: "muntra-treatment-23", slug: "akut-tandvard", name: "Akut undersökning" },
+      { internalKey: "tandhygienist-ny", slug: "tandhygienistbehandling-ny", name: "Ny patient" },
+      // Known by its Muntra id even when the menu has another slug.
+      { internalKey: "muntra-treatment-9", slug: "blekning", name: "Tandblekning" },
+    ];
+    const all = withListedTreatments(menu, readTreatmentList(fixture("oralcare-se", "behandlingar.html")));
+    expect(all.map((t) => t.internalKey)).toEqual([
+      "muntra-treatment-23",
+      "tandhygienist-ny",
+      "muntra-treatment-9",
+      "muntra-treatment-1",
+      "muntra-treatment-887",
+      "muntra-treatment-841",
+    ]);
+    expect(all[4]).toEqual({
+      internalKey: "muntra-treatment-887",
+      slug: "tandhygienistbehandling-befintlig",
+      name: "Tandhygienistbehandling befintlig patient",
+    });
   });
 
   it("reads how far ahead patients can book", () => {

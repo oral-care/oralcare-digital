@@ -255,7 +255,9 @@ async function measure(run: {
 
   // The whole list at 08 (or when it is old); otherwise only clinics with a
   // pair the stored list doesn't cover, so Activated is never guessed (plan 6.1).
+  // A treatment new to the app needs every clinic's list too.
   const fullActivation = activationDue(ctx, point, measuredAt, timeZone);
+  const newTreatment = registry?.treatments.some((t) => !ctx.treatments.get(t.internalKey)?.name) ?? false;
   const collected = await collect({
     pairs,
     sources,
@@ -264,7 +266,8 @@ async function measure(run: {
     bookingLimit: bookingLimit(measuredAt, maxLeadDays),
     timeZone,
     clock,
-    activationClinics: fullActivation ? activationClinics(ctx, registry) : newPairClinics(ctx, pairs),
+    activationClinics:
+      fullActivation || newTreatment ? activationClinics(ctx, registry) : newPairClinics(ctx, pairs),
     activationUntil: startedAt + ACTIVATION_UNTIL_MS,
     removed: removedTreatments(ctx, registry),
   });
@@ -342,6 +345,8 @@ async function measure(run: {
             leadMinutes,
             windowEnd: window.to,
             registry: registry ? "read" : registryError,
+            // The registry had every active treatment on /behandlingar (plan 6.5).
+            treatmentList: registry !== null,
             activationFetched,
             pairs: saved.pairs,
             remeasured: collected.remeasured,

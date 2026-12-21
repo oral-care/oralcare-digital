@@ -88,6 +88,52 @@ export function readClinicList(html: string): WebClinic[] {
   return clinics;
 }
 
+const listedTreatment = z.object({
+  _id: z.string().regex(/^muntra-treatmentWeb-\d+$/),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+});
+
+/** An active treatment on /behandlingar: its Muntra id, slug and name. */
+export type ListedTreatment = { eprTreatmentId: string; slug: string; name: string };
+
+/**
+ * The active treatments on /behandlingar, one card each, also those that can't
+ * be booked online. A card is a treatment with a link to its page.
+ */
+export function readTreatmentList(html: string): ListedTreatment[] {
+  const lines = parseFlight(html);
+  const cards = findObjects(
+    lines,
+    (o) => typeof o.href === "string" && o.href.startsWith("/behandlingar/") && "treatment" in o,
+  );
+  const treatments = cards.map((card) => {
+    const value =
+      typeof card.treatment === "string" ? resolveReference(lines, card.treatment) : card.treatment;
+    const t = parseOrThrow("oralcare.se /behandlingar", listedTreatment, value);
+    return { eprTreatmentId: t._id.replace("muntra-treatmentWeb-", ""), slug: t.slug, name: t.name };
+  });
+  if (treatments.length === 0)
+    throw new SourceFormatError("oralcare.se /behandlingar", "treatments", "at least one", "0");
+  // The same treatment can appear in several places on a page.
+  return [...new Map(treatments.map((t) => [t.eprTreatmentId, t])).values()];
+}
+
+/**
+ * The booking menu's treatments, then every active treatment on /behandlingar
+ * that isn't in it (plan 6.2). One in the menu is known by its slug or by its
+ * key's Muntra id; one that isn't gets the key muntra-treatment-{Muntra id},
+ * the same form as the menu's own keys.
+ */
+export function withListedTreatments(menu: WebTreatment[], listed: ListedTreatment[]): WebTreatment[] {
+  const slugs = new Set(menu.map((t) => t.slug));
+  const ids = new Set(menu.flatMap((t) => /-(\d+)$/.exec(t.internalKey)?.[1] ?? []));
+  const extra = listed
+    .filter((t) => !slugs.has(t.slug) && !ids.has(t.eprTreatmentId))
+    .map((t) => ({ internalKey: `muntra-treatment-${t.eprTreatmentId}`, slug: t.slug, name: t.name }));
+  return [...menu, ...extra];
+}
+
 /** How many days ahead patients can book, from /boka/tid?clinic=<slug>. */
 export function readMaxLeadDays(html: string): number {
   const found = findObjects(parseFlight(html), (o) => "maxLeadDays" in o);

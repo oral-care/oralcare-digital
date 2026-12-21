@@ -94,8 +94,15 @@ export function diffRegistry({
   };
   // Changes are relative to the last measurement that saved the registry. The first one only fills it.
   const hasPrevious = ctx.registryRun !== null;
+  // Until a registry with every treatment on /behandlingar has been saved, a
+  // treatment new to the app was only not read before, so it is no change.
+  const notRead = new Set<string>();
+  if (registry && !ctx.treatmentListRead) {
+    for (const t of registry.treatments)
+      if (!ctx.treatments.get(t.internalKey)?.name) notRead.add(t.internalKey);
+  }
   const event = (e: ChangeEvent) => {
-    if (hasPrevious) writes.events.push(e);
+    if (hasPrevious && (e.webKey === null || !notRead.has(e.webKey))) writes.events.push(e);
   };
   const sumSlots = (match: (key: string) => boolean) => {
     const values = [...eprSlots].filter(([key]) => match(key)).map(([, n]) => n);
