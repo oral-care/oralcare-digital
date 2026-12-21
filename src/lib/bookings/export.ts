@@ -18,6 +18,7 @@ import {
   type VisitDay,
 } from "./figures";
 import type { GaBookings } from "./ga";
+import type { SiteTreatment } from "@/lib/bookings/groups";
 
 // Booking statistics as an Excel file (plan 4.17): when it was made, which
 // period each part covers, and the same figures as the pages. No names of
@@ -44,6 +45,8 @@ export function bookingWorkbook(input: {
   failures: Failure[];
   visits: VisitDay[];
   ga: GaBookings | null;
+  /** The active treatments on oralcare.se, each with a row (plan 4.15). */
+  site?: SiteTreatment[];
 }): Sheet[] {
   const { range, prev, clinics } = input;
   const all = { from: input.first, to: input.today };
@@ -67,8 +70,8 @@ export function bookingWorkbook(input: {
   const days = bookingsPerDay(input.days, all, epr);
   const weeks = bookingsPerWeek(days, input.visits, epr);
   const merge = (by: "treatment" | "type") => {
-    const a = new Map(bookingsByType(input.types, range, epr, by).map((r) => [r.name, r]));
-    return bookingsByType(input.types, all, epr, by)
+    const a = new Map(bookingsByType(input.types, range, epr, by, input.site).map((r) => [r.name, r]));
+    return bookingsByType(input.types, all, epr, by, input.site)
       .sort((x, y) => y.created + y.rescheduled + y.cancelled - (x.created + x.rescheduled + x.cancelled))
       .map((s) => {
         const p = a.get(s.name);

@@ -59,8 +59,10 @@ export default async function OverviewClinic({
     availability: av
       ? clinicTreatmentRows({ clinicId: id, treatments: av.data.treatments, pairs: av.pairs })
       : null,
-    bookings: page.bookings && epr ? bookingsByType(page.bookings.types, range, one, "treatment") : null,
-    nps: page.nps && epr ? npsByType(page.nps.types, range, one, "treatment") : null,
+    bookings:
+      page.bookings && epr ? bookingsByType(page.bookings.types, range, one, "treatment", page.site) : null,
+    nps: page.nps && epr ? npsByType(page.nps.types, range, one, "treatment", page.site) : null,
+    site: page.site,
   });
   const bookingWeeks =
     page.bookings && epr

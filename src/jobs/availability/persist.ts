@@ -237,9 +237,20 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
          INSERT INTO core.treatment (country_id, web_key)
          SELECT $1, web_key FROM jsonb_to_recordset($2::jsonb) AS x(web_key text)
          RETURNING id, web_key)
-       INSERT INTO core.treatment_name (treatment_id, name, slug)
-       SELECT t.id, x.name, x.slug FROM t JOIN jsonb_to_recordset($2::jsonb) AS x(web_key text, name text, slug text) USING (web_key)`,
-      [countryId, json(writes.newTreatments.map((t) => ({ web_key: t.webKey, name: t.name, slug: t.slug })))],
+       INSERT INTO core.treatment_name (treatment_id, name, slug, epr_treatment_id)
+       SELECT t.id, x.name, x.slug, x.epr_treatment_id
+       FROM t JOIN jsonb_to_recordset($2::jsonb) AS x(web_key text, name text, slug text, epr_treatment_id text) USING (web_key)`,
+      [
+        countryId,
+        json(
+          writes.newTreatments.map((t) => ({
+            web_key: t.webKey,
+            name: t.name,
+            slug: t.slug,
+            epr_treatment_id: t.eprTreatmentId,
+          })),
+        ),
+      ],
     );
   }
   const treatmentIds = new Map(
@@ -261,6 +272,7 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
       treatment_id: treatment(w.webKey),
       name: w.name,
       slug: w.slug,
+      epr_treatment_id: w.eprTreatmentId,
     }));
     await client.query(
       `UPDATE core.treatment_name SET ${END_CURRENT} WHERE upper_inf(valid_during)
@@ -268,8 +280,9 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
       [json(rows)],
     );
     await client.query(
-      `INSERT INTO core.treatment_name (treatment_id, name, slug)
-       SELECT treatment_id, name, slug FROM jsonb_to_recordset($1::jsonb) AS x(treatment_id int, name text, slug text)
+      `INSERT INTO core.treatment_name (treatment_id, name, slug, epr_treatment_id)
+       SELECT treatment_id, name, slug, epr_treatment_id
+       FROM jsonb_to_recordset($1::jsonb) AS x(treatment_id int, name text, slug text, epr_treatment_id text)
        WHERE name IS NOT NULL`,
       [json(rows)],
     );

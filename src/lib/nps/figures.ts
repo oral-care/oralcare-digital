@@ -1,5 +1,5 @@
 import { inRange, weekStart, type DayRange } from "@/lib/bookings/figures";
-import { NO_TYPE, treatmentGroup } from "@/lib/bookings/groups";
+import { NO_TYPE, treatmentGroup, type SiteTreatment } from "@/lib/bookings/groups";
 import { weekday } from "@/lib/time";
 
 // NPS's figures (plan 4.16), from the visits in Muntra and the answers to the
@@ -107,26 +107,34 @@ export function npsPerWeek(rows: NpsDay[], clinics: Set<string>): NpsWeek[] {
   return [...weeks.values()].sort((a, b) => (a.week < b.week ? -1 : 1));
 }
 
-export type NpsTypeRow = NpsCounts & { name: string; group: string };
+/** `site`: an active treatment on oralcare.se, shown also without answers (plan 4.16). */
+export type NpsTypeRow = NpsCounts & { name: string; group: string; site: boolean };
 
-/** The answers per treatment, or per Muntra booking type with the treatment it counts as. */
+/**
+ * The answers per treatment, or per Muntra booking type with the treatment it
+ * counts as. Per treatment, every active treatment on oralcare.se has a row,
+ * also one without answers.
+ */
 export function npsByType(
   rows: NpsTypeDay[],
   range: DayRange,
   clinics: Set<string>,
   by: "treatment" | "type",
+  site: SiteTreatment[] = [],
 ): NpsTypeRow[] {
   const result = new Map<string, NpsTypeRow>();
+  if (by === "treatment")
+    for (const s of site) result.set(s.name, { name: s.name, group: s.name, site: true, ...emptyNps() });
   for (const row of rows) {
     if (!clinics.has(row.clinic) || !inRange(row.day, range)) continue;
-    const group = treatmentGroup(row.label, null, NO_TYPE);
+    const group = treatmentGroup(row.label, null, NO_TYPE, site);
     const name = by === "treatment" ? group : row.label?.trim() || NO_TYPE;
-    const t = result.get(name) ?? { name, group, ...emptyNps() };
+    const t = result.get(name) ?? { name, group, site: false, ...emptyNps() };
     if (t.group !== group) t.group = "Mixed";
     addTo(t, row);
     result.set(name, t);
   }
-  return [...result.values()].filter((t) => t.scored > 0);
+  return [...result.values()].filter((t) => t.scored > 0 || t.site);
 }
 
 /** The answers per weekday of the visit (Monday first) and per hour. */

@@ -38,6 +38,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ mark
       scores: source.scores,
       types: source.types,
       hours: source.hours,
+      site: registry.treatments,
     }),
   );
   return new Response(new Uint8Array(file), {

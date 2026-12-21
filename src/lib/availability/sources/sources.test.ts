@@ -81,7 +81,10 @@ describe("oralcare.se pages", () => {
       internalKey: "muntra-treatment-887",
       slug: "tandhygienistbehandling-befintlig",
       name: "Tandhygienistbehandling befintlig patient",
+      eprTreatmentId: "887",
     });
+    // The menu's treatments take Muntra's id from the list.
+    expect(all.map((t) => t.eprTreatmentId)).toEqual(["23", "886", "9", "1", "887", "841"]);
   });
 
   it("reads how far ahead patients can book", () => {

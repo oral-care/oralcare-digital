@@ -119,19 +119,31 @@ export function readTreatmentList(html: string): ListedTreatment[] {
   return [...new Map(treatments.map((t) => [t.eprTreatmentId, t])).values()];
 }
 
+/** A treatment in the registry, with Muntra's id when /behandlingar has it. */
+export type RegistryTreatment = WebTreatment & { eprTreatmentId?: string };
+
 /**
  * The booking menu's treatments, then every active treatment on /behandlingar
  * that isn't in it (plan 6.2). One in the menu is known by its slug or by its
- * key's Muntra id; one that isn't gets the key muntra-treatment-{Muntra id},
- * the same form as the menu's own keys.
+ * key's Muntra id, and takes Muntra's id from the list; one that isn't gets the
+ * key muntra-treatment-{Muntra id}, the same form as the menu's own keys.
  */
-export function withListedTreatments(menu: WebTreatment[], listed: ListedTreatment[]): WebTreatment[] {
-  const slugs = new Set(menu.map((t) => t.slug));
-  const ids = new Set(menu.flatMap((t) => /-(\d+)$/.exec(t.internalKey)?.[1] ?? []));
+export function withListedTreatments(menu: WebTreatment[], listed: ListedTreatment[]): RegistryTreatment[] {
+  const keyId = (t: WebTreatment) => /-(\d+)$/.exec(t.internalKey)?.[1];
+  const inMenu = (l: ListedTreatment) => menu.find((t) => t.slug === l.slug || keyId(t) === l.eprTreatmentId);
+  const known = menu.map((t) => {
+    const l = listed.find((x) => x.slug === t.slug || x.eprTreatmentId === keyId(t));
+    return l ? { ...t, eprTreatmentId: l.eprTreatmentId } : t;
+  });
   const extra = listed
-    .filter((t) => !slugs.has(t.slug) && !ids.has(t.eprTreatmentId))
-    .map((t) => ({ internalKey: `muntra-treatment-${t.eprTreatmentId}`, slug: t.slug, name: t.name }));
-  return [...menu, ...extra];
+    .filter((l) => !inMenu(l))
+    .map((l) => ({
+      internalKey: `muntra-treatment-${l.eprTreatmentId}`,
+      slug: l.slug,
+      name: l.name,
+      eprTreatmentId: l.eprTreatmentId,
+    }));
+  return [...known, ...extra];
 }
 
 /** How many days ahead patients can book, from /boka/tid?clinic=<slug>. */

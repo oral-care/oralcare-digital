@@ -603,16 +603,28 @@ describe("every active treatment on oralcare.se", () => {
     internalKey: "muntra-treatment-887",
     slug: "tandhygienistbehandling-befintlig",
     name: "Tandhygienistbehandling befintlig patient",
+    eprTreatmentId: "887",
   };
   const CLEANING = {
     internalKey: "muntra-treatment-841",
     slug: "tandrengoring-tandhygienist",
     name: "Tandrengöring hos tandhygienist",
+    eprTreatmentId: "841",
   };
+  // /behandlingar also gives the booking menu's treatments their Muntra id.
   const withTreatments = (...extra: (typeof EXISTING)[]) => {
     if (web.registry instanceof Error) throw web.registry;
-    return { ...web.registry, treatments: [...web.registry.treatments, ...extra] };
+    const menu = web.registry.treatments.map((t) =>
+      t.internalKey === CHECKUP ? { ...t, eprTreatmentId: "1" } : t,
+    );
+    return { ...web.registry, treatments: [...menu, ...extra] };
   };
+  const current = (webKey: string) =>
+    rows<{ name: string; epr_treatment_id: string | null }>(
+      `SELECT n.name, n.epr_treatment_id FROM core.treatment t
+       JOIN core.treatment_name n ON n.treatment_id = t.id AND upper_inf(n.valid_during) WHERE t.web_key = $1`,
+      [webKey],
+    );
   const events = (webKey: string) =>
     rows<{ kind: string }>(
       `SELECT e.kind FROM availability.change_event e JOIN core.treatment t ON t.id = e.treatment_id
@@ -632,13 +644,11 @@ describe("every active treatment on oralcare.se", () => {
 
     // Every clinic's list is read outside 08, so Activated is never guessed for it.
     expect(epr.activationCalls).toBeGreaterThan(activationBefore + 1);
-    expect(
-      await rows(
-        `SELECT n.name FROM core.treatment t
-         JOIN core.treatment_name n ON n.treatment_id = t.id AND upper_inf(n.valid_during) WHERE t.web_key = $1`,
-        [EXISTING.internalKey],
-      ),
-    ).toEqual([{ name: EXISTING.name }]);
+    expect(await current(EXISTING.internalKey)).toEqual([{ name: EXISTING.name, epr_treatment_id: "887" }]);
+    // A treatment the app had gets its Muntra id with the same name, which is no change.
+    const [checkup] = await current(CHECKUP);
+    expect(checkup?.epr_treatment_id).toBe("1");
+    expect(await events(CHECKUP)).not.toContainEqual({ kind: "treatment_renamed" });
     const offering = await rows(
       `SELECT o.web_selectable, o.epr_activated FROM core.clinic_treatment_offering o
        JOIN core.clinic_external_id e ON e.clinic_id = o.clinic_id AND upper_inf(e.valid_during) AND e.external_id = $1

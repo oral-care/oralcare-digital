@@ -20,9 +20,11 @@ export type StoredClinic = {
 export type StoredTreatment = {
   id: number;
   webKey: string;
-  /** Null when the treatment is not in the booking menu. */
+  /** Null when the treatment is no longer active on oralcare.se. */
   name: string | null;
   slug: string | null;
+  /** Muntra's id from /behandlingar, saved with the name; null before it was read. */
+  eprTreatmentId: string | null;
 };
 
 export type StoredOffering = { webSelectable: boolean; eprActivated: boolean };
@@ -110,8 +112,9 @@ export async function loadContext(
     web_key: string;
     name: string | null;
     slug: string | null;
+    epr_treatment_id: string | null;
   }>(
-    `SELECT t.id, t.web_key, n.name, n.slug
+    `SELECT t.id, t.web_key, n.name, n.slug, n.epr_treatment_id
      FROM core.treatment t
      LEFT JOIN core.treatment_name n ON n.treatment_id = t.id AND upper_inf(n.valid_during)
      WHERE t.country_id = $1`,
@@ -261,7 +264,10 @@ export async function loadContext(
       ]),
     ),
     treatments: new Map(
-      treatments.rows.map((r) => [r.web_key, { id: r.id, webKey: r.web_key, name: r.name, slug: r.slug }]),
+      treatments.rows.map((r) => [
+        r.web_key,
+        { id: r.id, webKey: r.web_key, name: r.name, slug: r.slug, eprTreatmentId: r.epr_treatment_id },
+      ]),
     ),
     regions: new Map(regions.rows.map((r) => [r.key, r.id])),
     offerings: new Map(

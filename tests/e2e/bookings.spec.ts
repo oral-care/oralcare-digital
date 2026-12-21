@@ -20,9 +20,11 @@ test("Online bookings shows the period's cards, summary, treatments and Google A
   // The summary's figures are bold, as in Month ahead.
   await expect(page.locator("strong", { hasText: /^120 new bookings$/ })).toBeVisible();
   await expect(page.getByText("In development:")).toBeVisible();
-  await expect(page.getByText("Basundersökning").first()).toBeVisible();
+  // The treatments are oralcare.se's, with their names there, also one without bookings.
+  await expect(page.getByText("Undersökning", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Tandblekning", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Muntra booking types" }).click();
-  await expect(page.getByText("Counted as Basundersökning").first()).toBeVisible();
+  await expect(page.getByText("Counted as Undersökning").first()).toBeVisible();
   await expect(page.getByText("Fetched manually on 12 Dec, for 14 Sep to 11 Dec.")).toBeVisible();
   await expect(page.getByText(/^20%\s*of new bookings$/)).toBeVisible();
   for (const name of ["Online bookings", "Clinics", "Failed bookings", "NPS"]) {

@@ -1,12 +1,12 @@
 import type { Slot } from "@/lib/availability/compare";
-import type { WebClinic, WebTreatment } from "@/lib/availability/sources/oralcare-se";
+import type { RegistryTreatment, WebClinic } from "@/lib/availability/sources/oralcare-se";
 import type { MeasurementWindow } from "@/lib/availability/window";
 
 // The two kinds of source a market is measured with (plan 13.3). A new market
 // with another booking system adds an EprSource; nothing else changes.
 
 export type Registry = {
-  treatments: WebTreatment[];
+  treatments: RegistryTreatment[];
   /** Clinics patients can choose for each treatment, by the treatment's web key. */
   selectable: Map<string, WebClinic[]>;
   clinics: WebClinic[];

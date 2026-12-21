@@ -38,9 +38,17 @@ export type RegistryWrites = {
   clinicSlugs: { eprId: string; slug: string | null }[];
   clinicNames: { eprId: string; name: string; city: string }[];
   clinicRegions: { eprId: string; regionKey: string }[];
-  newTreatments: { webKey: string; name: string; slug: string }[];
-  /** A new name and slug, or null when the treatment left the booking menu. */
-  treatmentNames: { webKey: string; name: string | null; slug: string | null }[];
+  newTreatments: { webKey: string; name: string; slug: string; eprTreatmentId: string | null }[];
+  /**
+   * A new name, slug and Muntra id, or nulls when the treatment is no longer
+   * active. A Muntra id read for the first time is saved this way too.
+   */
+  treatmentNames: {
+    webKey: string;
+    name: string | null;
+    slug: string | null;
+    eprTreatmentId: string | null;
+  }[];
   /** Replaces the pair's current offering. Both false ends it without a new one. */
   offerings: { eprId: string; webKey: string; webSelectable: boolean; eprActivated: boolean }[];
   procedures: { eprId: string; webKey: string; procedureId: string }[];
@@ -186,8 +194,10 @@ export function diffRegistry({
       inMenu.add(treatment.internalKey);
       const stored = ctx.treatments.get(treatment.internalKey);
       const now = { name: treatment.name, slug: treatment.slug };
+      // Without /behandlingar's id (a page that doesn't have it) the stored one stays.
+      const eprTreatmentId = treatment.eprTreatmentId ?? stored?.eprTreatmentId ?? null;
       if (!stored) {
-        writes.newTreatments.push({ webKey: treatment.internalKey, ...now });
+        writes.newTreatments.push({ webKey: treatment.internalKey, ...now, eprTreatmentId });
         event({
           kind: "treatment_added",
           eprId: null,
@@ -197,7 +207,7 @@ export function diffRegistry({
           eprSlots: treatmentSlots(treatment.internalKey),
         });
       } else if (stored.name === null) {
-        writes.treatmentNames.push({ webKey: treatment.internalKey, ...now });
+        writes.treatmentNames.push({ webKey: treatment.internalKey, ...now, eprTreatmentId });
         event({
           kind: "treatment_added",
           eprId: null,
@@ -207,7 +217,7 @@ export function diffRegistry({
           eprSlots: treatmentSlots(treatment.internalKey),
         });
       } else if (stored.name !== treatment.name || stored.slug !== treatment.slug) {
-        writes.treatmentNames.push({ webKey: treatment.internalKey, ...now });
+        writes.treatmentNames.push({ webKey: treatment.internalKey, ...now, eprTreatmentId });
         event({
           kind: "treatment_renamed",
           eprId: null,
@@ -216,11 +226,14 @@ export function diffRegistry({
           after: now,
           eprSlots: treatmentSlots(treatment.internalKey),
         });
+      } else if (eprTreatmentId !== stored.eprTreatmentId) {
+        // Only Muntra's id is new: saved with the same name, and no change in the offering.
+        writes.treatmentNames.push({ webKey: treatment.internalKey, ...now, eprTreatmentId });
       }
     }
     for (const stored of ctx.treatments.values()) {
       if (stored.name === null || inMenu.has(stored.webKey)) continue;
-      writes.treatmentNames.push({ webKey: stored.webKey, name: null, slug: null });
+      writes.treatmentNames.push({ webKey: stored.webKey, name: null, slug: null, eprTreatmentId: null });
       event({
         kind: "treatment_removed",
         eprId: null,

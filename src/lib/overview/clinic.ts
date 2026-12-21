@@ -1,16 +1,16 @@
 import type { ClinicTreatmentRow } from "@/lib/availability/views";
-import { treatmentGroup } from "@/lib/bookings/groups";
+import { OTHER, treatmentGroup, type SiteTreatment } from "@/lib/bookings/groups";
 import type { TreatmentRow, WeekPoint } from "@/lib/bookings/figures";
 import type { NpsTypeRow, NpsWeek } from "@/lib/nps/figures";
 
 // A clinic's page in Clinic overview (plan 4.18): each treatment with its
 // slots on oralcare.se, its new online bookings and its NPS on one line, and
-// the weeks with both. oralcare.se's treatments are grouped by name the same
-// way as Muntra's booking types (plan 4.15). Pure.
+// the weeks with both. The lines are oralcare.se's active treatments, which
+// Muntra's booking types are counted as (plan 4.15). Pure.
 
 export type TreatmentLine = {
   group: string;
-  /** oralcare.se's treatments in the group; empty when none is in the booking menu. */
+  /** oralcare.se's treatment on the line; empty for a group of Muntra booking types only. */
   site: ClinicTreatmentRow[];
   created: number | null;
   nps: NpsTypeRow | null;
@@ -20,6 +20,7 @@ export function treatmentLines(input: {
   availability: ClinicTreatmentRow[] | null;
   bookings: TreatmentRow[] | null;
   nps: NpsTypeRow[] | null;
+  site?: SiteTreatment[];
 }): TreatmentLine[] {
   const lines = new Map<string, TreatmentLine>();
   const line = (group: string) => {
@@ -27,14 +28,15 @@ export function treatmentLines(input: {
     lines.set(group, found);
     return found;
   };
-  for (const row of input.availability ?? []) line(treatmentGroup(row.treatment.name)).site.push(row);
+  for (const row of input.availability ?? [])
+    line(treatmentGroup(row.treatment.name, null, OTHER, input.site)).site.push(row);
   for (const row of input.bookings ?? []) {
     if (row.created === 0) continue;
     const l = line(row.group);
     l.created = (l.created ?? 0) + row.created;
   }
   for (const row of input.nps ?? []) line(row.group).nps = row;
-  // The booking menu's treatments first, then by new bookings, then answers.
+  // oralcare.se's treatments first, then by new bookings, then answers.
   return [...lines.values()].sort(
     (a, b) =>
       Number(b.site.length > 0) - Number(a.site.length > 0) ||

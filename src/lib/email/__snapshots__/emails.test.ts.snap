@@ -65,7 +65,7 @@ exports[`e-mails > 3-alert-every-type reads as before 1`] = `
 * Akut undersökning is not online at Example Clinic Norr
   81 slots in Muntra that patients can't book on oralcare.se.
 * Konsultation aligner was removed from oralcare.se
-  It is no longer in the booking menu.
+  It is no longer in the booking menu or among the treatments on oralcare.se.
 * 12 slots not online at Example Clinic Söder
   Tandhygienistbehandling: slots in Muntra that patients can't book on oralcare.se, in two measurements in a row.
 * 3 bookings failed at Example Clinic Väst

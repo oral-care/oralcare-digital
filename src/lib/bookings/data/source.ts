@@ -10,7 +10,7 @@ import type {
   FailureKind,
   VisitDay,
 } from "@/lib/bookings/figures";
-import { NO_TYPE, treatmentGroup } from "@/lib/bookings/groups";
+import { NO_TYPE, treatmentGroup, type SiteTreatment } from "@/lib/bookings/groups";
 import type { BookingLogQuery } from "@/lib/db/booking-log";
 import { answerText, hideContacts, replyText, type Comment } from "@/lib/nps/comments";
 import type { NpsCounts, NpsDay, NpsHourDay, NpsScoreDay, NpsTypeDay } from "@/lib/nps/figures";
@@ -335,6 +335,7 @@ export async function readComments(
   from: string,
   to: string,
   clinics: string[],
+  site: SiteTreatment[] = [],
 ): Promise<Comment[]> {
   const rows = await query(
     `SELECT ${DAY("start_at")} AS day, clinic_epr_id AS clinic, type_label AS label, score,
@@ -357,7 +358,7 @@ export async function readComments(
     comments.push({
       day: x.day,
       clinic: x.clinic,
-      treatment: treatmentGroup(x.label, null, NO_TYPE),
+      treatment: treatmentGroup(x.label, null, NO_TYPE, site),
       score: x.score,
       answeredAt: x.answered_at,
       text: text === null ? null : hideContacts(text),
