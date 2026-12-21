@@ -40,6 +40,7 @@ function context(overrides: Partial<Context> = {}): Context {
     shortestLeadMinutes: null,
     previousRun: null,
     registryRun: null,
+    treatmentListRead: true,
     previousPairs: new Map(),
     thresholds: new Map([
       [null, { id: 1, goodMinSlots: 11, shortMaxDays: 3 }],

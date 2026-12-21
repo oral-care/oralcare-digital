@@ -48,6 +48,12 @@ export type Context = {
    * previousRun only after a measurement saved without them (plan 6.1).
    */
   registryRun: { id: number; maxLeadDays: number | null } | null;
+  /**
+   * A measurement has saved a registry with every active treatment on
+   * /behandlingar (plan 6.5). Until one has, a treatment new to the app was only
+   * not read before, so it is no change.
+   */
+  treatmentListRead: boolean;
   previousPairs: Map<string, PreviousPair>;
   thresholds: Map<string | null, Thresholds & { id: number }>;
   incidentThreshold: number;
@@ -166,6 +172,14 @@ export async function loadContext(
   };
   const previousRun = await lastRun(false);
   const registryRun = await lastRun(true);
+  const listRead = await client.query<{ read: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM core.job_run
+       WHERE job = 'availability' AND country_id = $1 AND status = 'succeeded' AND schedule_point < $2
+         AND details->>'treatmentList' = 'true' AND details->>'registry' IS DISTINCT FROM $3
+     ) AS read`,
+    [countryId, input.point, REGISTRY_NOT_SAVED],
+  );
 
   const previousPairs = new Map<string, PreviousPair>();
   if (previousRun) {
@@ -263,6 +277,7 @@ export async function loadContext(
     shortestLeadMinutes: lead.rows[0]?.minutes ?? null,
     previousRun,
     registryRun,
+    treatmentListRead: listRead.rows[0]?.read === true,
     previousPairs,
     thresholds: new Map(
       thresholds.rows.map((r) => [

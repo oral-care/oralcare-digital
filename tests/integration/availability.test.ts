@@ -595,3 +595,77 @@ describe("a save that fails", () => {
     ).toEqual([{ error: "db:23514:measurement_status" }]);
   });
 });
+
+describe("every active treatment on oralcare.se", () => {
+  // Active on /behandlingar but not in the booking menu, so no clinic can be
+  // booked for them online. Muntra has the first activated at one clinic.
+  const EXISTING = {
+    internalKey: "muntra-treatment-887",
+    slug: "tandhygienistbehandling-befintlig",
+    name: "Tandhygienistbehandling befintlig patient",
+  };
+  const CLEANING = {
+    internalKey: "muntra-treatment-841",
+    slug: "tandrengoring-tandhygienist",
+    name: "Tandrengöring hos tandhygienist",
+  };
+  const withTreatments = (...extra: (typeof EXISTING)[]) => {
+    if (web.registry instanceof Error) throw web.registry;
+    return { ...web.registry, treatments: [...web.registry.treatments, ...extra] };
+  };
+  const events = (webKey: string) =>
+    rows<{ kind: string }>(
+      `SELECT e.kind FROM availability.change_event e JOIN core.treatment t ON t.id = e.treatment_id
+       WHERE t.web_key = $1 ORDER BY e.kind`,
+      [webKey],
+    );
+
+  it("takes in a treatment the booking menu doesn't have, and reading it for the first time is no change", async () => {
+    // The release before only read the booking menu.
+    await owner.query("UPDATE core.job_run SET details = details - 'treatmentList'");
+    web.registry = withTreatments(EXISTING);
+    epr.activation.set(SLOT_CLINIC, new Map([...fixtureActivation(), ["887", new Set(["caregiver-887"])]]));
+    const activationBefore = epr.activationCalls;
+
+    expect(await run("2026-11-07T13:10:00Z")).toMatchObject({ status: "succeeded" });
+    const runId = runIds["2026-11-07T13:10:00Z"]!;
+
+    // Every clinic's list is read outside 08, so Activated is never guessed for it.
+    expect(epr.activationCalls).toBeGreaterThan(activationBefore + 1);
+    expect(
+      await rows(
+        `SELECT n.name FROM core.treatment t
+         JOIN core.treatment_name n ON n.treatment_id = t.id AND upper_inf(n.valid_during) WHERE t.web_key = $1`,
+        [EXISTING.internalKey],
+      ),
+    ).toEqual([{ name: EXISTING.name }]);
+    const offering = await rows(
+      `SELECT o.web_selectable, o.epr_activated FROM core.clinic_treatment_offering o
+       JOIN core.clinic_external_id e ON e.clinic_id = o.clinic_id AND upper_inf(e.valid_during) AND e.external_id = $1
+       JOIN core.treatment t ON t.id = o.treatment_id AND t.web_key = $2
+       WHERE upper_inf(o.valid_during)`,
+      [SLOT_CLINIC, EXISTING.internalKey],
+    );
+    expect(offering).toEqual([{ web_selectable: false, epr_activated: true }]);
+    expect(await events(EXISTING.internalKey)).toEqual([]);
+    const [log] = await rows<{ details: Record<string, unknown> }>(
+      "SELECT details FROM core.job_run WHERE id = $1",
+      [runId],
+    );
+    expect(log?.details).toMatchObject({ treatmentList: true });
+  });
+
+  it("measures it in Muntra like the other treatments, and a treatment added later is a change", async () => {
+    web.registry = withTreatments(CLEANING);
+
+    expect(await run("2026-11-07T15:10:00Z")).toMatchObject({ status: "succeeded" });
+    const runId = runIds["2026-11-07T15:10:00Z"]!;
+
+    expect(await measurement(runId, SLOT_CLINIC, EXISTING.internalKey, "muntra")).toMatchObject({
+      status: "measured",
+      caregivers_activated: 1,
+    });
+    expect(await events(EXISTING.internalKey)).toEqual([]);
+    expect(await events(CLEANING.internalKey)).toEqual([{ kind: "treatment_added" }]);
+  });
+});

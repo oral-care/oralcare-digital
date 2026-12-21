@@ -21,6 +21,7 @@ import {
   clinicTreatmentRows,
   hiddenGroups,
   treatmentRows,
+  treatmentValues,
 } from "./views";
 
 // The rules behind the Availability pages (plan 4.4-4.7 and 5).
@@ -288,6 +289,35 @@ describe("table rows", () => {
       ["Akut", 12, 1, 3, { days: 1 }],
     ]);
     expect(rows[0]?.change).toBe(50);
+  });
+
+  it("By treatment shows every treatment, also one no clinic has online", () => {
+    const rows = treatmentRows({
+      treatments: [...treatments, { id: 3, name: "Tandrengöring" }],
+      pairs: [...pairs, pair(1, 3, { web: web(null), epr: 4, hidden: 4 })],
+      clinics: new Set([1, 2, 3]),
+      spark: () => [0, 0],
+      previous: () => [null, null],
+    });
+    expect(rows.map((r) => [r.treatment.name, r.freeSlots, r.onlineAt, r.typicalWait, r.change])).toEqual([
+      ["Undersökning", 24, 2, { days: 3 }, null],
+      ["Akut", 12, 1, { days: 1 }, null],
+      ["Tandrengöring", 0, 0, null, null],
+    ]);
+  });
+
+  it("puts 0 on a measured day without a sum, from the day the treatment came to the app", () => {
+    const days = ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"];
+    const sums = new Map<string, number | null>([["2026-11-04", null]]);
+    const measured = new Set(["2026-11-01", "2026-11-02", "2026-11-04"]);
+    // Not measured on the 3rd, and could not be measured on the 4th: no value either day.
+    expect(treatmentValues(sums, days, measured, "2026-11-02")).toEqual([null, 0, null, null]);
+    expect(treatmentValues(new Map([["2026-11-01", 7]]), days, measured, "2026-11-01")).toEqual([
+      7,
+      0,
+      null,
+      0,
+    ]);
   });
 
   it("By clinic puts the weakest first", () => {

@@ -63,6 +63,22 @@ export function clinicSlotsNotOnline(pairs: PairValue[]): number | null {
   return pairs.reduce((sum, p) => sum + (p.slotsNotOnline ?? 0), 0);
 }
 
+/**
+ * A treatment's sum on oralcare.se each day (plan 4.4). A measured day without
+ * a sum for it is 0, since no clinic in the sum had it online then. Before the
+ * treatment came to the app it was never measured, so those days are empty.
+ */
+export function treatmentValues(
+  sums: Map<string, number | null> | undefined,
+  days: string[],
+  measured: Set<string>,
+  since: string,
+): (number | null)[] {
+  return days.map((day) =>
+    sums?.has(day) ? (sums.get(day) ?? null) : measured.has(day) && day >= since ? 0 : null,
+  );
+}
+
 export type TreatmentRow = {
   treatment: TreatmentRef;
   /** Some clinic in the filter could not be measured: the totals are n/a (plan 5.7). */
@@ -76,7 +92,8 @@ export type TreatmentRow = {
 };
 
 /**
- * By treatment (plan 4.4): only treatments with data in the filter. Free
+ * By treatment (plan 4.4): every treatment, also one no clinic in the filter
+ * has online, which then has 0 free slots and is online at 0 clinics. Free
  * slots and Online at count every clinic in the filter; Typical wait only
  * those where the treatment is online.
  */
@@ -93,7 +110,6 @@ export function treatmentRows(input: {
     );
     const measured = inFilter.filter((p) => p.web?.status === "measured");
     const unknown = inFilter.some((p) => webState(p) === "unknown");
-    if (measured.length === 0 && !unknown) return [];
     const online = measured.filter((p) => webState(p) === "online");
     const waits = online.map((p) => p.web?.firstFreeDays).filter((d): d is number => d != null);
     const typicalWait = median(waits);

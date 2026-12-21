@@ -16,7 +16,14 @@ import { zonedDay } from "@/lib/time";
 // folder take the result, so they only run after this check.
 
 export type RegistryClinic = { id: number; name: string; city: string; region: string };
-export type RegistryTreatment = { id: number; name: string; webKey: string; color: ChartColor };
+export type RegistryTreatment = {
+  id: number;
+  name: string;
+  webKey: string;
+  color: ChartColor;
+  /** The day the treatment came to the app, in the market's time zone. */
+  since: string;
+};
 
 export type MarketData = {
   market: MarketCode;
@@ -69,8 +76,9 @@ export const marketData = cache(async (market: MarketCode): Promise<MarketData |
        WHERE c.country_id = $1`,
       [countryId, webSourceId],
     ),
-    pool.query<{ id: number; name: string; web_key: string }>(
-      `SELECT t.id, n.name, t.web_key
+    pool.query<{ id: number; name: string; web_key: string; since: Date }>(
+      `SELECT t.id, n.name, t.web_key,
+              (SELECT min(lower(f.valid_during)) FROM core.treatment_name f WHERE f.treatment_id = t.id) AS since
        FROM core.treatment t
        JOIN core.treatment_name n ON n.treatment_id = t.id AND upper_inf(n.valid_during)
        WHERE t.country_id = $1
@@ -110,6 +118,7 @@ export const marketData = cache(async (market: MarketCode): Promise<MarketData |
       name: t.name,
       webKey: t.web_key,
       color: ((i % 7) + 1) as ChartColor,
+      since: zonedDay(t.since, info.timeZone),
     })),
     regions: [...regionCounts]
       .map(([name, count]) => ({ name, clinics: count }))

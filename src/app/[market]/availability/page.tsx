@@ -9,11 +9,17 @@ import { TodayCards } from "@/components/availability/today-cards";
 import { SlotsChart } from "@/components/charts/slots-chart";
 import { FilterBar } from "@/components/filters/filter-bar";
 import { PageHead } from "@/components/layout/page-head";
-import { changesByDay, dailySums, valuesFor } from "@/lib/availability/data/series";
+import { changesByDay, dailySums, measuredDaysFor, valuesFor } from "@/lib/availability/data/series";
 import { latestPairs, snapshotFor } from "@/lib/availability/data/snapshot";
 import { cardCounts, clinicStatuses, monthAhead } from "@/lib/availability/figures";
 import { parseFilters, periodRange, previousRange, type SearchParams } from "@/lib/availability/filters";
-import { clinicRows, clinicsWithSlotsNotOnline, pairsOf, treatmentRows } from "@/lib/availability/views";
+import {
+  clinicRows,
+  clinicsWithSlotsNotOnline,
+  pairsOf,
+  treatmentRows,
+  treatmentValues,
+} from "@/lib/availability/views";
 import { daySpan, dayLabel } from "@/lib/time";
 
 import { requireView } from "../access";
@@ -95,7 +101,7 @@ export default async function WhatPatientsSee({
   const treatmentSet = treatmentIds ? new Set(treatmentIds) : null;
   const single = treatmentIds?.length === 1 ? treatmentIds[0]! : null;
 
-  const [snapshot, latest, totals, markers, clinicSums, label] = await Promise.all([
+  const [snapshot, latest, totals, measured, markers, clinicSums, label] = await Promise.all([
     snapshotFor(data, range.to),
     latestPairs(data),
     dailySums(
@@ -103,6 +109,7 @@ export default async function WhatPatientsSee({
       { from: previous.from, to: range.to },
       { by: "treatment", clinics: clinicIds, treatments: treatmentIds },
     ),
+    measuredDaysFor(data, { from: previous.from, to: range.to }, clinicIds),
     changesByDay(data, range, { clinics: clinicIds, treatments: treatmentIds }),
     single !== null && filters.view === "clinic"
       ? dailySums(data, range, { by: "clinic", clinics: clinicIds, treatments: [single] })
@@ -122,12 +129,16 @@ export default async function WhatPatientsSee({
     latest.filter((p) => !treatmentSet || treatmentSet.has(p.treatmentId)),
     new Map(clinics.map((c) => [c.id, c])),
   );
+  // A treatment no clinic in the filter has online is 0 on the measured days (plan 4.4).
+  const since = new Map(treatments.map((tr) => [tr.id, tr.since]));
+  const values = (id: number, span: string[]) =>
+    treatmentValues(totals.get(id), span, measured, since.get(id) ?? data.today);
   const series = treatments
     .map((treatment) => ({
       key: String(treatment.id),
       name: treatment.name,
       color: treatment.color,
-      values: valuesFor(totals.get(treatment.id), days),
+      values: values(treatment.id, days),
     }))
     .filter((s) => s.values.some((v) => v !== null));
 
@@ -185,8 +196,8 @@ export default async function WhatPatientsSee({
               treatments,
               pairs: inFilter,
               clinics: clinicSet,
-              spark: (id) => valuesFor(totals.get(id), days),
-              previous: (id) => valuesFor(totals.get(id), previousDays),
+              spark: (id) => values(id, days),
+              previous: (id) => values(id, previousDays),
             })}
             periodLabel={label}
             rowHref={(id) => linkTo(market, "", filters, { treatments: [id], view: "clinic", hidden: [] })}

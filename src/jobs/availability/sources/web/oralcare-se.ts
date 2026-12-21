@@ -4,6 +4,8 @@ import {
   readClinicsForTreatment,
   readMaxLeadDays,
   readSlots,
+  readTreatmentList,
+  withListedTreatments,
 } from "@/lib/availability/sources/oralcare-se";
 
 import { SourceRequestError, type SourceClient } from "../../../runtime/http";
@@ -26,12 +28,14 @@ export class OralcareSe implements WebBookingSource {
       const html = await this.page(`/boka?treatment=${encodeURIComponent(treatment.slug)}`);
       selectable.set(treatment.internalKey, readClinicsForTreatment(html, treatment.slug));
     }
+    // Every active treatment counts, also one no clinic can be booked for online.
+    const listed = readTreatmentList(await this.page("/behandlingar"));
     const clinics = readClinicList(await this.page("/kliniker"));
     // readClinicList fails on an empty list, so there is always a first clinic.
     const maxLeadDays = readMaxLeadDays(
       await this.page(`/boka/tid?clinic=${encodeURIComponent(clinics[0]!.slug)}`),
     );
-    return { treatments: menu.treatments, selectable, clinics, maxLeadDays };
+    return { treatments: withListedTreatments(menu.treatments, listed), selectable, clinics, maxLeadDays };
   }
 
   async readSlots(clinicId: string, treatmentKey: string, from: Date, to: Date): Promise<WebSlotsResult> {
