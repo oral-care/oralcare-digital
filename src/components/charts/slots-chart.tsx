@@ -9,14 +9,19 @@ import { withFilters } from "@/lib/availability/filters";
 import { dayLabel, shortDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
+import { gapLine } from "./gaps";
 import { xTickIndexes, yTicks } from "./scale";
 import type { ChartColor, ChartMarker, ChartSeries } from "./types";
 
 // Free slots over time (plan 4.4 and 4.6): one line per treatment in its fixed
-// colour, gaps for days without a daily value, and changes in the offering as
-// a dashed orange line with a dot. Hovering shows a vertical line and a box
-// with the date, each line's value and the day's changes. The legend under the
-// chart hides and shows lines, kept in the address so a link shows the same.
+// colour, dashed over days without a daily value, and changes in the offering
+// as a dashed orange line with a dot. Hovering shows a vertical line and a box
+// with the date, each line's value (n/a on a day without one) and the day's
+// changes. The legend under the chart hides and shows lines, kept in the
+// address so a link shows the same.
+
+/** The data key of a line's dashed part over its days without a value. */
+const gapKey = (key: string) => `${key}:gap`;
 
 const SWATCH: Record<ChartColor, string> = {
   1: "bg-chart-1",
@@ -116,9 +121,15 @@ export function SlotsChart({
   const hidden = filters.hidden;
   const visible = series.filter((s) => !hidden.includes(s.key));
   const ticks = yTicks(visible.flatMap((s) => s.values));
+  const gaps = visible.map((s) => gapLine(s.values));
   const data = days.map((day, i) => ({
     day,
-    ...Object.fromEntries(visible.map((s) => [s.key, s.values[i] ?? null])),
+    ...Object.fromEntries(
+      visible.flatMap((s, k) => [
+        [s.key, s.values[i] ?? null],
+        [gapKey(s.key), gaps[k]![i] ?? null],
+      ]),
+    ),
   }));
   const dayTicks = xTickIndexes(days.length).map((i) => days[i]!);
   const markerDays = [...new Set(markers.map((m) => m.day))].filter((day) => days.includes(day));
@@ -167,6 +178,23 @@ export function SlotsChart({
               isAnimationActive={false}
               content={<Tip days={days} series={visible} markers={markers} />}
             />
+            {/* Under the lines, so a day's own value is always drawn on top. */}
+            {visible.map((s) => (
+              <Line
+                key={gapKey(s.key)}
+                dataKey={gapKey(s.key)}
+                type="linear"
+                stroke={`var(--chart-${s.color})`}
+                strokeWidth={2}
+                strokeDasharray="4 4"
+                strokeLinecap="round"
+                dot={false}
+                activeDot={false}
+                legendType="none"
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            ))}
             {visible.map((s) => (
               <Line
                 key={s.key}
