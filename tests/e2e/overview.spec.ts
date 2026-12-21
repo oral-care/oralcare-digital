@@ -47,7 +47,7 @@ test("a clinic's page has its signals, each source, its treatments, weeks and co
   for (const name of ["By treatment", "Week by week", "Compared with the region and the market"]) {
     await expect(page.getByRole("heading", { name })).toBeVisible();
   }
-  await expect(page.getByRole("row", { name: /^Basundersökning/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /^Undersökning/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open in NPS" })).toHaveAttribute(
     "href",
     /\/se\/nps\/clinics\/1/,

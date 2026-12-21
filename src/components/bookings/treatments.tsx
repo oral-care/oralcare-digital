@@ -8,9 +8,10 @@ import { cn } from "@/lib/utils";
 
 import { PartsBar, SEGMENT, SEGMENT_BUTTON } from "./parts";
 
-// By treatment (plan 4.15): our treatments or each clinic's Muntra booking
-// types with the treatment they count as, for new, rescheduled and cancelled
-// bookings together or one at a time.
+// By treatment (plan 4.15): the active treatments on oralcare.se, also those
+// without bookings, and groups of other Muntra booking types; or each clinic's
+// Muntra booking types with the treatment they count as. For new, rescheduled
+// and cancelled bookings together or one at a time.
 
 const FILL: Record<EventKey, string> = {
   created: "fill-chart-1",
@@ -41,8 +42,9 @@ export function BookingTreatments({
   const [event, setEvent] = useState<EventKey | "all">("all");
   const [all, setAll] = useState(false);
   const value = (r: TreatmentRow) => (event === "all" ? r.created + r.rescheduled + r.cancelled : r[event]);
+  // oralcare.se's treatments are always shown, also without bookings.
   const rows = (view === "types" ? types : treatments)
-    .filter((r) => value(r) > 0)
+    .filter((r) => value(r) > 0 || (view === "treatments" && r.site))
     .sort((a, b) => value(b) - value(a));
   const shown = view === "types" && !all ? rows.slice(0, 12) : rows;
   const max = Math.max(1, ...rows.map(value));

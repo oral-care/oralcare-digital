@@ -17,6 +17,7 @@ import {
   type NpsScoreDay,
   type NpsTypeDay,
 } from "./figures";
+import type { SiteTreatment } from "@/lib/bookings/groups";
 
 // NPS as an Excel file (plan 4.17): when it was made, which period each part
 // covers, and the same figures as the pages. No comments, no caregivers, no
@@ -40,6 +41,8 @@ export function npsWorkbook(input: {
   scores: NpsScoreDay[];
   types: NpsTypeDay[];
   hours: NpsHourDay[];
+  /** The active treatments on oralcare.se, each with a row (plan 4.16). */
+  site?: SiteTreatment[];
 }): Sheet[] {
   const { range, prev, clinics } = input;
   const all = { from: input.first, to: input.today };
@@ -83,8 +86,8 @@ export function npsWorkbook(input: {
   const byBefore = prev ? npsByClinic(input.days, prev, epr) : null;
   const bySince = npsByClinic(input.days, all, epr);
   const typeRows = (by: "treatment" | "type") => {
-    const now = new Map(npsByType(input.types, range, epr, by).map((r) => [r.name, r]));
-    return npsByType(input.types, all, epr, by)
+    const now = new Map(npsByType(input.types, range, epr, by, input.site).map((r) => [r.name, r]));
+    return npsByType(input.types, all, epr, by, input.site)
       .sort((a, b) => b.scored - a.scored)
       .map((s) => {
         const p = now.get(s.name);

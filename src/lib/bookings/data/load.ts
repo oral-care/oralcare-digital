@@ -12,6 +12,7 @@ import {
   type EprAliases,
 } from "@/lib/bookings/aliases";
 import { gaSchema, type GaBookings } from "@/lib/bookings/ga";
+import type { SiteTreatment } from "@/lib/bookings/groups";
 import { getViewer } from "@/lib/auth/session";
 import { appPool } from "@/lib/db/app";
 import { bookingLogPool, bookingLogQuery, type BookingLogQuery } from "@/lib/db/booking-log";
@@ -52,6 +53,8 @@ export type Registry = {
   regions: { name: string; clinics: number }[];
   /** Earlier Muntra ids of the clinics, whose rows count for them (plan 6.5). */
   aliases: EprAliases;
+  /** The active treatments on oralcare.se, which the bookings and answers are counted as (plan 4.15). */
+  treatments: SiteTreatment[];
 };
 
 const byName = (a: string, b: string) => a.localeCompare(b, "sv");
@@ -61,7 +64,7 @@ export const registry = cache(async (market: MarketCode, view: ViewKey): Promise
   if (!viewer || !canOpenMarket(viewer, market) || !canOpenView(viewer, view)) return null;
   const info = marketByCode(market);
   const pool = appPool();
-  const [result, earlier] = await Promise.all([
+  const [result, earlier, treatments] = await Promise.all([
     pool.query<{ id: number; name: string; region: string | null; epr: string | null }>(
       `SELECT c.id, n.name, r.name AS region, e.external_id AS epr
        FROM core.country k
@@ -79,6 +82,15 @@ export const registry = cache(async (market: MarketCode, view: ViewKey): Promise
       [market],
     ),
     pool.query<{ old: string; current: string }>(EPR_ALIASES_SQL, [market]),
+    // Muntra's id from /behandlingar, or before it was read the key's number (plan 6.2).
+    pool.query<{ name: string; epr_treatment_id: string | null }>(
+      `SELECT n.name, coalesce(n.epr_treatment_id, substring(t.web_key FROM '-([0-9]+)$')) AS epr_treatment_id
+       FROM core.treatment t
+       JOIN core.country k ON k.id = t.country_id AND k.code = $1
+       JOIN core.treatment_name n ON n.treatment_id = t.id AND upper_inf(n.valid_during)
+       ORDER BY t.id`,
+      [market],
+    ),
   ]);
   const clinics = result.rows
     .map((c) => ({ id: c.id, name: c.name, region: c.region ?? "", epr: c.epr }))
@@ -92,6 +104,7 @@ export const registry = cache(async (market: MarketCode, view: ViewKey): Promise
     clinics,
     regions: [...counts].map(([name, n]) => ({ name, clinics: n })).sort((a, b) => byName(a.name, b.name)),
     aliases: eprAliases(earlier.rows),
+    treatments: treatments.rows.map((t) => ({ name: t.name, eprTreatmentId: t.epr_treatment_id })),
   };
 });
 
@@ -180,7 +193,10 @@ export const commentsData = cache(
       const known = new Set(reg.clinics.flatMap((c) => (c.epr ? [c.epr] : [])));
       const chosen = clinics.split(",").filter((c) => known.has(c));
       const ids = withEarlierEprs(chosen, reg.aliases);
-      return aliasRows(await readComments(query, reg.market, reg.timeZone, from, to, ids), reg.aliases);
+      return aliasRows(
+        await readComments(query, reg.market, reg.timeZone, from, to, ids, reg.treatments),
+        reg.aliases,
+      );
     }),
 );
 

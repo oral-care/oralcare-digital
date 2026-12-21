@@ -36,6 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ mark
       clinics,
       ...source,
       ga: await gaBookings(),
+      site: registry.treatments,
     }),
   );
   return new Response(new Uint8Array(file), {

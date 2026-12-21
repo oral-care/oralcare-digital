@@ -139,6 +139,8 @@ export const treatmentName = core.table("treatment_name", {
     .references(() => treatment.id),
   name: text("name").notNull(),
   slug: text("slug").notNull(),
+  /** Muntra's id for the treatment, from /behandlingar (plan 6.2). Null before it was read. */
+  eprTreatmentId: text("epr_treatment_id"),
   validDuring: validDuring(),
 });
 

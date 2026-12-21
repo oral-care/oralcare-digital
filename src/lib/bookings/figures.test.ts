@@ -15,7 +15,13 @@ import {
   type BookingDay,
   type Failure,
 } from "./figures";
-import { NO_TYPE, treatmentGroup } from "./groups";
+import { NO_TYPE, treatmentGroup, type SiteTreatment } from "./groups";
+
+const SITE: SiteTreatment[] = [
+  { name: "Basundersökning av tandläkare", eprTreatmentId: "1" },
+  { name: "Tandhygienistbehandling befintlig patient", eprTreatmentId: "887" },
+  { name: "Tandrengöring hos tandhygienist", eprTreatmentId: "841" },
+];
 
 // Booking statistics' figures (plan 4.15 and 15.1).
 
@@ -93,6 +99,16 @@ describe("treatments", () => {
     expect(treatmentGroup("Akut värk", null)).toBe("Akut");
     expect(treatmentGroup("Cerek", null)).toBe("Other");
     expect(treatmentGroup(null, null, NO_TYPE)).toBe(NO_TYPE);
+    // With oralcare.se's treatments: their names, by Muntra id, by the same name or by the rules.
+    expect(treatmentGroup(null, "default-procedure-887", undefined, SITE)).toBe(
+      "Tandhygienistbehandling befintlig patient",
+    );
+    expect(treatmentGroup("tandrengöring hos tandhygienist", "7-bookingtype-1", undefined, SITE)).toBe(
+      "Tandrengöring hos tandhygienist",
+    );
+    expect(treatmentGroup("US 30", null, undefined, SITE)).toBe("Basundersökning av tandläkare");
+    // A rule whose treatment isn't active keeps its own name.
+    expect(treatmentGroup("Akut värk", null, undefined, SITE)).toBe("Akut");
   });
 
   it("adds up by treatment or by booking type with what it counts as", () => {
@@ -127,11 +143,63 @@ describe("treatments", () => {
     ];
     const range = { from: "2026-12-01", to: "2026-12-01" };
     expect(bookingsByType(types, range, ALL, "treatment")).toEqual([
-      { name: "Basundersökning", group: "Basundersökning", created: 2, rescheduled: 3, cancelled: 1 },
+      {
+        name: "Basundersökning",
+        group: "Basundersökning",
+        site: false,
+        created: 2,
+        rescheduled: 3,
+        cancelled: 1,
+      },
     ]);
     expect(bookingsByType(types, range, ALL, "type").map((r) => [r.name, r.group])).toEqual([
       ["Basundersökning av tandläkare", "Basundersökning"],
       ["US 30", "Basundersökning"],
+    ]);
+  });
+
+  it("counts as oralcare.se's active treatments, each with a row also without bookings", () => {
+    const types = [
+      // A new booking on oralcare.se: Muntra's default procedure for the treatment.
+      {
+        day: "2026-12-01",
+        clinic: "1",
+        typeId: "default-procedure-887",
+        label: null,
+        created: 2,
+        rescheduled: 0,
+        cancelled: 0,
+      },
+      {
+        day: "2026-12-01",
+        clinic: "1",
+        typeId: "x-59",
+        label: "US 30",
+        created: 0,
+        rescheduled: 3,
+        cancelled: 0,
+      },
+      {
+        day: "2026-12-01",
+        clinic: "1",
+        typeId: "x-60",
+        label: "Lagning 60",
+        created: 0,
+        rescheduled: 1,
+        cancelled: 0,
+      },
+    ];
+    const range = { from: "2026-12-01", to: "2026-12-01" };
+    const rows = bookingsByType(types, range, ALL, "treatment", SITE);
+    expect(rows.map((r) => [r.name, r.site, r.created + r.rescheduled + r.cancelled])).toEqual([
+      ["Basundersökning av tandläkare", true, 3],
+      ["Tandhygienistbehandling befintlig patient", true, 2],
+      ["Tandrengöring hos tandhygienist", true, 0],
+      ["Lagning", false, 1],
+    ]);
+    expect(bookingsByType(types, range, ALL, "type", SITE).map((r) => [r.name, r.group])).toContainEqual([
+      "US 30",
+      "Basundersökning av tandläkare",
     ]);
   });
 });

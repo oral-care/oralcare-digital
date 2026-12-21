@@ -1,6 +1,6 @@
 import { addDays, weekday } from "@/lib/time";
 
-import { treatmentGroup } from "./groups";
+import { treatmentGroup, type SiteTreatment } from "./groups";
 
 // Booking statistics' figures (plan 4.15), from the booking log's counts per
 // day. Every function takes the days to count and the clinics to count, by
@@ -167,24 +167,34 @@ export function bookingsPerWeek(days: DayPoint[], visits: VisitDay[], clinics: S
 export type TreatmentRow = {
   name: string;
   group: string;
+  /** An active treatment on oralcare.se, shown also without bookings (plan 4.15). */
+  site: boolean;
   created: number;
   rescheduled: number;
   cancelled: number;
 };
 
-/** Successful bookings per treatment, or per Muntra booking type with the treatment it counts as. */
+/**
+ * Successful bookings per treatment, or per Muntra booking type with the
+ * treatment it counts as. Per treatment, every active treatment on oralcare.se
+ * has a row, also one without bookings.
+ */
 export function bookingsByType(
   rows: BookingTypeDay[],
   range: DayRange,
   clinics: Set<string>,
   by: "treatment" | "type",
+  site: SiteTreatment[] = [],
 ): TreatmentRow[] {
   const result = new Map<string, TreatmentRow>();
+  const zero = { created: 0, rescheduled: 0, cancelled: 0 };
+  if (by === "treatment")
+    for (const s of site) result.set(s.name, { name: s.name, group: s.name, site: true, ...zero });
   for (const row of rows) {
     if (!clinics.has(row.clinic) || !inRange(row.day, range)) continue;
-    const group = treatmentGroup(row.label, row.typeId);
+    const group = treatmentGroup(row.label, row.typeId, undefined, site);
     const name = by === "treatment" ? group : row.label?.trim() || "No name in Muntra";
-    const t = result.get(name) ?? { name, group, created: 0, rescheduled: 0, cancelled: 0 };
+    const t = result.get(name) ?? { name, group, site: false, ...zero };
     if (t.group !== group) t.group = "Mixed";
     t.created += row.created;
     t.rescheduled += row.rescheduled;

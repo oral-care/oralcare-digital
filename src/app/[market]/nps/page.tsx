@@ -234,8 +234,8 @@ async function Content({
       ) : null}
 
       <NpsTreatments
-        treatments={npsByType(source.types, range, epr, "treatment")}
-        types={npsByType(source.types, range, epr, "type")}
+        treatments={npsByType(source.types, range, epr, "treatment", page.registry.treatments)}
+        types={npsByType(source.types, range, epr, "type", page.registry.treatments)}
         sub={t("treatments.sub", { period: page.periodLabel })}
         typesSub={t("treatments.typesSub", { period: page.periodLabel })}
       />

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/layout/empty-state";
 import { PageHead } from "@/components/layout/page-head";
 import { canOpenView, type Viewer } from "@/lib/auth/permissions";
 import { marketData, type MarketData } from "@/lib/availability/data/market";
+import type { SiteTreatment } from "@/lib/bookings/groups";
 import { latestPairs } from "@/lib/availability/data/snapshot";
 import {
   filterSearch,
@@ -68,6 +69,8 @@ export type OverviewPage = {
   epr: Map<number, string>;
   ga: GaBookings | null;
   availability: { data: MarketData; pairs: PairValue[] } | null;
+  /** The active treatments on oralcare.se, which bookings and answers are counted as (plan 4.15). */
+  site: SiteTreatment[];
   bookings: BookingSource | null;
   nps: NpsSource | null;
   head: (title: string, lead: string, back?: React.ReactNode) => React.ReactNode;
@@ -228,6 +231,8 @@ export async function loadOverview(
       epr,
       ga,
       availability: avData ? { data: avData, pairs } : null,
+      site:
+        reg?.treatments ?? avData?.treatments.map((tr) => ({ name: tr.name, eprTreatmentId: null })) ?? [],
       bookings,
       nps,
       head,

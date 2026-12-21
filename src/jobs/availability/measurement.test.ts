@@ -274,7 +274,7 @@ describe("diffRegistry", () => {
     expect(writes.regions).toEqual([{ key: "stockholm", name: "stockholm" }]);
     expect(writes.newClinics.map((c) => c.eprId)).toEqual(["a", "b"]);
     expect(writes.newTreatments).toEqual([
-      { webKey: CHECKUP, name: "Basundersökning", slug: "basundersokning" },
+      { webKey: CHECKUP, name: "Basundersökning", slug: "basundersokning", eprTreatmentId: null },
     ]);
     expect(writes.offerings).toHaveLength(2);
     expect(writes.procedures.map((p) => p.procedureId)).toEqual(["1", "1"]);
@@ -299,7 +299,10 @@ describe("diffRegistry", () => {
       ]),
       regions: new Map([["stockholm", 1]]),
       treatments: new Map([
-        [CHECKUP, { id: 1, webKey: CHECKUP, name: "Basundersökning", slug: "basundersokning" }],
+        [
+          CHECKUP,
+          { id: 1, webKey: CHECKUP, name: "Basundersökning", slug: "basundersokning", eprTreatmentId: "1" },
+        ],
       ]),
       offerings: new Map([
         [pairKey("a", CHECKUP), { webSelectable: true, eprActivated: true }],
@@ -370,8 +373,11 @@ describe("planPairs", () => {
         ["a", { id: 1, eprId: "a", slug: "clinic-a", name: "Clinic a", city: "S", regionKey: "s" }],
       ]),
       treatments: new Map([
-        [CHECKUP, { id: 1, webKey: CHECKUP, name: "Basundersökning", slug: "basundersokning" }],
-        [AKUT, { id: 2, webKey: AKUT, name: "Akut", slug: "akut" }],
+        [
+          CHECKUP,
+          { id: 1, webKey: CHECKUP, name: "Basundersökning", slug: "basundersokning", eprTreatmentId: "1" },
+        ],
+        [AKUT, { id: 2, webKey: AKUT, name: "Akut", slug: "akut", eprTreatmentId: "23" }],
       ]),
       offerings: new Map([
         [pairKey("a", CHECKUP), { webSelectable: true, eprActivated: true }],

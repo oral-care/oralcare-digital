@@ -79,8 +79,8 @@
       "percentOf": "{percent}% of {limit}",
       "moreChanges": "{count, plural, one {# more change} other {# more changes}}",
       "changeKinds": {
-        "treatment_added": "{treatment} was added to the booking menu",
-        "treatment_removed": "{treatment} was removed from the booking menu",
+        "treatment_added": "{treatment} was added on oralcare.se",
+        "treatment_removed": "{treatment} was removed from oralcare.se",
         "treatment_renamed": "{before} is now called {after}",
         "clinic_added": "{clinic} was added to oralcare.se",
         "clinic_removed": "{clinic} was removed from oralcare.se",
@@ -129,7 +129,7 @@
     },
     "treatment_withdrawn": {
       "headline": "{treatment} was removed from oralcare.se",
-      "fact": "It is no longer in the booking menu."
+      "fact": "It is no longer in the booking menu or among the treatments on oralcare.se."
     },
     "slots_not_online": {
       "headline": "{slots, plural, one {# slot} other {# slots}} not online at {clinic}",
@@ -369,7 +369,7 @@
       "since": "Since"
     },
     "tips": {
-      "treatment": "A treatment patients can book online on oralcare.se.\nClick a row to see it per clinic.",
+      "treatment": "An active treatment on oralcare.se.\nClick a row to see it per clinic.",
       "freeSlots": "Free slots on oralcare.se in the next 14 days, all clinics in the filter together.",
       "onlineAt": "Clinics with slots patients can book on oralcare.se, out of all clinics in the filter.",
       "typicalWait": "The median time to the first slot patients can book on oralcare.se, across the clinics where it is online.",
@@ -386,7 +386,7 @@
       "waitingTimeMixed": "Short: first slot today or tomorrow for Akut, within 3 days for other treatments.\nLong: later than that, or the first slot is after 14 days.\nMixed: the clinic's treatments differ.",
       "onlineTreatments": "Treatments with slots patients can book on oralcare.se, out of all treatments on oralcare.se.",
       "slotsNotOnline": "Free slots in Muntra that patients can't book on oralcare.se.",
-      "clinicTreatment": "Every treatment patients can book online on oralcare.se.",
+      "clinicTreatment": "Every active treatment on oralcare.se.",
       "site": "Bookable: oralcare.se shows free slots for it in the next 14 days.\nFirst slot: no slots in the next 14 days, the first is on that date.\nNot online: no slots on oralcare.se as far ahead as patients can book, or the clinic can't be chosen for it.",
       "inMuntra": "Activated: at least one caregiver has it open for online booking in Muntra.\nNot activated: no caregiver has.",
       "slotsInMuntra": "Free slots in Muntra in the next 14 days.",
@@ -1188,7 +1188,7 @@
         "region": "Click a region to see its clinics.",
         "availability": "The clinic's availability on oralcare.se today, as in Availability.",
         "wait": "The clinic's waiting time on oralcare.se today, as in Availability.",
-        "online": "Treatments patients can book online on oralcare.se, of all in the booking menu.",
+        "online": "Treatments patients can book online on oralcare.se, of all active treatments there.",
         "created": "New bookings made online and confirmed by Muntra in the period, with the change from the period before.",
         "per100": "New online bookings per 100 of the clinic's visits in Muntra in the period.",
         "failed": "New bookings Muntra said no to in the period.",
@@ -1204,7 +1204,7 @@
     "treatments": {
       "title": "By treatment",
       "sub": "Each treatment with its slots on oralcare.se, its new online bookings and its NPS in the period.",
-      "notInMenu": "Not in the booking menu",
+      "notInMenu": "Not a treatment on oralcare.se",
       "few": "Few answers",
       "columns": {
         "treatment": "Treatment",
@@ -1215,8 +1215,8 @@
         "answers": "Answers"
       },
       "tips": {
-        "treatment": "oralcare.se's treatments and Muntra's booking types, grouped by name as in Booking statistics.",
-        "site": "The treatments in the booking menu and their availability today.",
+        "treatment": "oralcare.se's active treatments, which Muntra's booking types are counted as, as in Booking statistics.",
+        "site": "The treatment on oralcare.se and its availability today.",
         "first": "When the first slot patients can book on oralcare.se is.",
         "created": "New online bookings for the treatment in the period.",
         "nps": "NPS for visits with the treatment in the period, with at least 10 answers.",

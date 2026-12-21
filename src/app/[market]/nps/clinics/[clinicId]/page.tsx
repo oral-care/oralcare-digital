@@ -220,8 +220,8 @@ async function Content({
         </div>
       </Section>
       <NpsTreatments
-        treatments={npsByType(page.source.types, page.range, one, "treatment")}
-        types={npsByType(page.source.types, page.range, one, "type")}
+        treatments={npsByType(page.source.types, page.range, one, "treatment", page.registry.treatments)}
+        types={npsByType(page.source.types, page.range, one, "type", page.registry.treatments)}
         sub={t("treatments.sub", { period: page.periodLabel })}
         typesSub={t("treatments.typesSub", { period: page.periodLabel })}
       />

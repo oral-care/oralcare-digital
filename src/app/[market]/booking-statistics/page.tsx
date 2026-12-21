@@ -265,8 +265,8 @@ async function Content({
       </Section>
 
       <BookingTreatments
-        treatments={bookingsByType(source.types, range, epr, "treatment")}
-        types={bookingsByType(source.types, range, epr, "type")}
+        treatments={bookingsByType(source.types, range, epr, "treatment", registry.treatments)}
+        types={bookingsByType(source.types, range, epr, "type", registry.treatments)}
         sub={t("treatments.sub", { period: page.periodLabel })}
         typesSub={t("treatments.typesSub", { period: page.periodLabel })}
       />
