@@ -1,3 +1,4 @@
+import type { RegistryTreatment } from "@/lib/availability/sources/oralcare-se";
 import { bookingLimit, estimateLeadMinutes, measurementWindow, WINDOW_DAYS } from "@/lib/availability/window";
 import { REQUIRED_SCHEMA } from "@/lib/db/schema-version";
 import { marketByCode, type MarketCode } from "@/lib/markets";
@@ -16,7 +17,15 @@ import { collect, failure, type Sources } from "./collect";
 import { loadContext, REGISTRY_NOT_SAVED, type Context } from "./context";
 import { followMoves, movedClinics } from "./moved";
 import { dailyRows, evaluate, type Evaluation, type FormatProblem, type PairResult } from "./evaluate";
-import { planPairs, removedTreatments, webClinics, type Pair } from "./pairs";
+import {
+  defaultProcedureId,
+  planPairs,
+  removedTreatments,
+  startProcedureId,
+  unplannedPairs,
+  webClinics,
+  type Pair,
+} from "./pairs";
 import { persist, RegistrySaveError } from "./persist";
 import { diffRegistry, type RegistryWrites } from "./registry";
 import { Muntra } from "./sources/epr/muntra";
@@ -255,9 +264,15 @@ async function measure(run: {
 
   // The whole list at 08 (or when it is old); otherwise only clinics with a
   // pair the stored list doesn't cover, so Activated is never guessed (plan 6.1).
-  // A treatment new to the app needs every clinic's list too.
-  const fullActivation = activationDue(ctx, point, measuredAt, timeZone);
-  const newTreatment = registry?.treatments.some((t) => !ctx.treatments.get(t.internalKey)?.name) ?? false;
+  // A treatment new to the app, or with a Muntra id newer than the last whole
+  // list, needs every clinic's list too.
+  const firstIdRead = new Set(
+    registry?.treatments.filter((t) => idNewerThanList(ctx, registry, t)).map((t) => t.internalKey),
+  );
+  const newTreatment = registry?.treatments.some((t) => !ctx.treatments.get(t.internalKey)?.name) === true;
+  const fullActivation =
+    activationDue(ctx, point, measuredAt, timeZone) || newTreatment || firstIdRead.size > 0;
+  const clinicsToRead = fullActivation ? activationClinics(ctx, registry) : newPairClinics(ctx, pairs);
   const collected = await collect({
     pairs,
     sources,
@@ -266,8 +281,8 @@ async function measure(run: {
     bookingLimit: bookingLimit(measuredAt, maxLeadDays),
     timeZone,
     clock,
-    activationClinics:
-      fullActivation || newTreatment ? activationClinics(ctx, registry) : newPairClinics(ctx, pairs),
+    activationClinics: clinicsToRead,
+    unplanned: unplannedPairs(ctx, registry, pairs, clinicsToRead),
     activationUntil: startedAt + ACTIVATION_UNTIL_MS,
     removed: removedTreatments(ctx, registry),
   });
@@ -301,6 +316,7 @@ async function measure(run: {
     procedureIds: new Map(collected.pairs.map((p) => [p.key, new Set(p.procedureIds)])),
     eprSlots: evaluation.eprSlots14,
     moves,
+    firstIdRead,
   });
 
   const pointHour = zonedParts(point, timeZone).hour;
@@ -405,6 +421,22 @@ function activationDue(ctx: Context, point: Date, measuredAt: Date, timeZone: st
   if (zonedParts(point, timeZone).hour === ACTIVATION_POINT_HOUR) return true;
   const last = ctx.activationFetchedAt;
   return last === null || measuredAt.getTime() - last.getTime() > ACTIVATION_MAX_AGE_MS;
+}
+
+/**
+ * A treatment in the app whose Muntra id isn't its key's suffix and is new in
+ * this run or came after the last whole activation list: Muntra's lists have
+ * not been read with that id (plan 6.1).
+ */
+function idNewerThanList(ctx: Context, registry: Registry, treatment: RegistryTreatment): boolean {
+  const stored = ctx.treatments.get(treatment.internalKey);
+  if (!stored?.name) return false;
+  const start = startProcedureId(ctx, registry, treatment.internalKey);
+  if (start === null || start === defaultProcedureId(treatment.internalKey)) return false;
+  if (treatment.eprTreatmentId !== undefined && treatment.eprTreatmentId !== stored.eprTreatmentId)
+    return true;
+  const read = ctx.activationFinishedAt;
+  return stored.idSince !== null && (read === null || stored.idSince > read);
 }
 
 /** Clinics with a pair that has no stored offering yet, such as a new clinic or a newly bookable treatment. */

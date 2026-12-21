@@ -1,6 +1,6 @@
 import { pairKey, type Context } from "./context";
 import type { ClinicMove } from "./moved";
-import { defaultProcedureId, webClinics } from "./pairs";
+import { startProcedureId, webClinics } from "./pairs";
 import type { Registry } from "./sources/types";
 
 // What changed in the offering since the stored registry (plan 6.5), as rows to
@@ -77,6 +77,8 @@ export type RegistryInput = {
   eprSlots: Map<string, number>;
   /** Clinics under a new Muntra id, already followed in ctx (moved.ts). */
   moves?: ClinicMove[];
+  /** Treatments whose activation is read with their Muntra id for the first time. */
+  firstIdRead?: Set<string>;
 };
 
 export function diffRegistry({
@@ -86,6 +88,7 @@ export function diffRegistry({
   procedureIds,
   eprSlots,
   moves = [],
+  firstIdRead = new Set(),
 }: RegistryInput): RegistryWrites {
   const writes: RegistryWrites = {
     regions: [],
@@ -269,8 +272,8 @@ export function diffRegistry({
   ]);
   const idsFor = (key: string) => {
     const ids = new Set(procedureIds.get(key) ?? ctx.procedures.get(key));
-    const fallback = defaultProcedureId(key.split("|")[1] ?? "");
-    if (fallback) ids.add(fallback);
+    const start = startProcedureId(ctx, registry, key.split("|")[1] ?? "");
+    if (start) ids.add(start);
     return ids;
   };
   const keys = new Set([...ctx.offerings.keys(), ...selectable, ...procedureIds.keys()]);
@@ -305,7 +308,14 @@ export function diffRegistry({
         eprSlots: eprSlots.get(key) ?? null,
       });
     }
-    if (before.eprActivated !== eprActivated && caregivers !== null && activationKnown) {
+    // Read with the treatment's Muntra id for the first time, Activated was
+    // only not seen before, so it is no change (plan 6.5).
+    if (
+      before.eprActivated !== eprActivated &&
+      caregivers !== null &&
+      activationKnown &&
+      !firstIdRead.has(webKey)
+    ) {
       event({
         kind: "epr_activation_changed",
         eprId,

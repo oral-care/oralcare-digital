@@ -25,6 +25,8 @@ export type StoredTreatment = {
   slug: string | null;
   /** Muntra's id from /behandlingar, saved with the name; null before it was read. */
   eprTreatmentId: string | null;
+  /** When the name row with that id was saved; null without an id. */
+  idSince: Date | null;
 };
 
 export type StoredOffering = { webSelectable: boolean; eprActivated: boolean };
@@ -61,6 +63,8 @@ export type Context = {
   incidentThreshold: number;
   requestsToday: { web: number; epr: number };
   activationFetchedAt: Date | null;
+  /** When the measurement with the last whole activation list was saved. */
+  activationFinishedAt: Date | null;
   dailyValueExists: boolean;
 };
 
@@ -113,8 +117,10 @@ export async function loadContext(
     name: string | null;
     slug: string | null;
     epr_treatment_id: string | null;
+    id_since: Date | null;
   }>(
-    `SELECT t.id, t.web_key, n.name, n.slug, n.epr_treatment_id
+    `SELECT t.id, t.web_key, n.name, n.slug, n.epr_treatment_id,
+            CASE WHEN n.epr_treatment_id IS NOT NULL THEN lower(n.valid_during) END AS id_since
      FROM core.treatment t
      LEFT JOIN core.treatment_name n ON n.treatment_id = t.id AND upper_inf(n.valid_during)
      WHERE t.country_id = $1`,
@@ -239,10 +245,16 @@ export async function loadContext(
 
   // The day's requests and the last activation read, by the runs' own window
   // start, which follows the run's clock (plan 6.6).
-  const usage = await client.query<{ web: string; epr: string; activation: Date | null }>(
+  const usage = await client.query<{
+    web: string;
+    epr: string;
+    activation: Date | null;
+    activation_finished: Date | null;
+  }>(
     `SELECT coalesce(sum((details->'requests'->>'web')::int) FILTER (WHERE window_start >= $2), 0) AS web,
             coalesce(sum((details->'requests'->>'epr')::int) FILTER (WHERE window_start >= $2), 0) AS epr,
-            max(window_start) FILTER (WHERE status = 'succeeded' AND details->>'activationFetched' = 'true') AS activation
+            max(window_start) FILTER (WHERE status = 'succeeded' AND details->>'activationFetched' = 'true') AS activation,
+            max(finished_at) FILTER (WHERE status = 'succeeded' AND details->>'activationFetched' = 'true') AS activation_finished
      FROM core.job_run WHERE job = 'availability' AND country_id = $1`,
     [countryId, input.dayStart],
   );
@@ -266,7 +278,14 @@ export async function loadContext(
     treatments: new Map(
       treatments.rows.map((r) => [
         r.web_key,
-        { id: r.id, webKey: r.web_key, name: r.name, slug: r.slug, eprTreatmentId: r.epr_treatment_id },
+        {
+          id: r.id,
+          webKey: r.web_key,
+          name: r.name,
+          slug: r.slug,
+          eprTreatmentId: r.epr_treatment_id,
+          idSince: r.id_since,
+        },
       ]),
     ),
     regions: new Map(regions.rows.map((r) => [r.key, r.id])),
@@ -294,6 +313,7 @@ export async function loadContext(
     incidentThreshold,
     requestsToday: { web: Number(usage.rows[0]?.web ?? 0), epr: Number(usage.rows[0]?.epr ?? 0) },
     activationFetchedAt: usage.rows[0]?.activation ?? null,
+    activationFinishedAt: usage.rows[0]?.activation_finished ?? null,
     dailyValueExists: (daily.rowCount ?? 0) > 0,
   };
 }

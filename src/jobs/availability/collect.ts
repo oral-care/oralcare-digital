@@ -5,13 +5,14 @@ import type { MeasurementWindow } from "@/lib/availability/window";
 import { SourceRequestError, StopError, type Clock } from "../runtime/http";
 import type { FormatProblem, PairResult, SourceResult } from "./evaluate";
 import type { Pair } from "./pairs";
-import type { Activation } from "./registry";
+import { activatedCaregivers, type Activation } from "./registry";
 import type { EprSource, WebBookingSource } from "./sources/types";
 
 // Steps 3 to 6 of a measurement (plan 6.1): the web and then the booking system
 // for every pair, a second look at pairs where they differ, the check of
 // treatments that left the booking menu, and the booking system's list of
-// activated treatments when it is due and there is time.
+// activated treatments when it is due and there is time. A pair the list shows
+// activated that wasn't in the plan is measured in the same run.
 
 export type Sources = { web: WebBookingSource; epr: EprSource };
 
@@ -27,6 +28,8 @@ export type CollectInput = {
   clock: Clock;
   /** Clinics whose activation list is due in this run. Empty when it isn't. */
   activationClinics: string[];
+  /** Pairs outside the plan at those clinics. Those the list shows activated are measured too. */
+  unplanned: Pair[];
   /** No activation list is started after this time (plan 7). */
   activationUntil: number;
   /** Treatments that left the booking menu, each with a clinic that offered it. */
@@ -181,6 +184,18 @@ export async function collect(input: CollectInput): Promise<Collected> {
     );
     for (const list of lists) if (list) activation.set(list[0], list[1]);
     activationComplete = activation.size === input.activationClinics.length;
+  }
+
+  // A treatment the list shows activated at a clinic is measured there now, so
+  // the pages never say Not activated until the next measurement (plan 6.1).
+  const found = input.unplanned.filter(
+    (pair) => (activatedCaregivers(activation, pair.eprId, pair.procedureIds) ?? 0) > 0,
+  );
+  if (found.length > 0 && clock.now() < input.activationUntil) {
+    for (const m of await Promise.all(found.map(measure))) {
+      results.set(m.pair.key, m.result);
+      pairs.push(m.pair);
+    }
   }
 
   return {
