@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
 import { runAvailability } from "@/jobs/availability/run";
 import type { JobEnv } from "@/jobs/runtime/env";
+import { CHANGE_COLUMNS, changeLine, type ChangeRow } from "@/lib/availability/changes";
 import { SourceFormatError } from "@/lib/availability/sources/oralcare-se";
 
 import {
@@ -152,13 +153,23 @@ describe("a day of measurements", () => {
       slots_14: null,
     });
 
-    // The activation list adds pairs that are activated but not on the web, measured from the next run.
+    // The activation list adds pairs that are activated but not on the web, measured in the same run.
     const [akut] = await rows<{ web_selectable: boolean; epr_activated: boolean }>(
       `SELECT x.web_selectable, x.epr_activated FROM core.clinic_treatment_offering x ${PAIR}
        WHERE e.external_id = $1 AND t.web_key = 'muntra-treatment-23' AND upper_inf(x.valid_during)`,
       [SLOT_CLINIC],
     );
     expect(akut).toEqual({ web_selectable: false, epr_activated: true });
+    expect(await measurement(runId, SLOT_CLINIC, "muntra-treatment-23", "muntra")).toMatchObject({
+      status: "measured",
+    });
+    expect(await measurement(runId, SLOT_CLINIC, "muntra-treatment-23", "oralcare_se")).toMatchObject({
+      status: "not_offered",
+    });
+    const [activatedOnly] = await rows<{ n: number }>(
+      `SELECT count(*)::int AS n FROM core.clinic_treatment_offering
+       WHERE upper_inf(valid_during) AND NOT web_selectable AND epr_activated`,
+    );
 
     const [daily] = await rows<{ values: number; late: number; measurements: number }>(
       `SELECT count(*)::int AS values, count(*) FILTER (WHERE is_late)::int AS late,
@@ -187,7 +198,7 @@ describe("a day of measurements", () => {
     expect(log?.status).toBe("succeeded");
     expect(log?.window_start).not.toBeNull();
     expect(log?.details).toMatchObject({
-      pairs: checkupClinics.length + whiteningClinics.length,
+      pairs: checkupClinics.length + whiteningClinics.length + activatedOnly!.n,
       maxLeadDays: 90,
       leadMinutes: 20,
       activationFetched: true,
@@ -657,12 +668,24 @@ describe("every active treatment on oralcare.se", () => {
       [SLOT_CLINIC, EXISTING.internalKey],
     );
     expect(offering).toEqual([{ web_selectable: false, epr_activated: true }]);
+    // Measured in Muntra in the same run, so the pages never say Not activated for it.
+    expect(await measurement(runId, SLOT_CLINIC, EXISTING.internalKey, "muntra")).toMatchObject({
+      status: "measured",
+      caregivers_activated: 1,
+    });
     expect(await events(EXISTING.internalKey)).toEqual([]);
     const [log] = await rows<{ details: Record<string, unknown> }>(
       "SELECT details FROM core.job_run WHERE id = $1",
       [runId],
     );
-    expect(log?.details).toMatchObject({ treatmentList: true });
+    // Every clinic's list was read, which counts as the whole list.
+    expect(log?.details).toMatchObject({ treatmentList: true, activationFetched: true });
+    // The release before read only the booking menu, so its removal says so.
+    const removed = await rows<ChangeRow>(
+      `SELECT ${CHANGE_COLUMNS} FROM availability.change_event e WHERE e.kind = 'treatment_removed'`,
+    );
+    expect(removed.length).toBeGreaterThan(0);
+    for (const change of removed) expect(changeLine(change)).toMatch(/ was removed from the booking menu$/);
   });
 
   it("measures it in Muntra like the other treatments, and a treatment added later is a change", async () => {
@@ -677,5 +700,48 @@ describe("every active treatment on oralcare.se", () => {
     });
     expect(await events(EXISTING.internalKey)).toEqual([]);
     expect(await events(CLEANING.internalKey)).toEqual([{ kind: "treatment_added" }]);
+  });
+
+  it("reads every list with a Muntra id that came after the last whole list, and that is no change", async () => {
+    // A booking menu treatment whose key has no Muntra id, as some have.
+    const NEW_PATIENT = {
+      internalKey: "tandhygienist-ny",
+      slug: "tandhygienistbehandling-ny",
+      name: "Tandhygienistbehandling ny patient",
+      eprTreatmentId: "886",
+    };
+    web.registry = withTreatments(CLEANING, NEW_PATIENT);
+    expect(await run("2026-11-07T17:10:00Z")).toMatchObject({ status: "succeeded" });
+    // As in the release before, the run that saved the id read no whole list with it.
+    await owner.query(
+      `UPDATE core.job_run SET details = details || '{"activationFetched": false}' WHERE id = $1`,
+      [runIds["2026-11-07T17:10:00Z"]],
+    );
+    // The clinic has had it activated all along.
+    epr.activation.set(
+      SLOT_CLINIC,
+      new Map([...epr.activation.get(SLOT_CLINIC)!, ["886", new Set(["caregiver-886"])]]),
+    );
+    const activationBefore = epr.activationCalls;
+
+    expect(await run("2026-11-07T19:10:00Z")).toMatchObject({ status: "succeeded" });
+    const runId = runIds["2026-11-07T19:10:00Z"]!;
+
+    expect(epr.activationCalls).toBeGreaterThan(activationBefore + 1);
+    expect(await measurement(runId, SLOT_CLINIC, NEW_PATIENT.internalKey, "muntra")).toMatchObject({
+      status: "measured",
+      caregivers_activated: 1,
+    });
+    expect(await events(NEW_PATIENT.internalKey)).toEqual([{ kind: "treatment_added" }]);
+    const [log] = await rows<{ details: Record<string, unknown> }>(
+      "SELECT details FROM core.job_run WHERE id = $1",
+      [runId],
+    );
+    expect(log?.details).toMatchObject({ activationFetched: true });
+
+    // The next measurement doesn't read every list again.
+    const before = epr.activationCalls;
+    expect(await run("2026-11-07T21:10:00Z")).toMatchObject({ status: "succeeded" });
+    expect(epr.activationCalls).toBe(before);
   });
 });

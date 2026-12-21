@@ -20,15 +20,30 @@ export type Pair = {
   procedureIds: string[];
 };
 
-/** The key's numeric suffix is the booking-system id to start from: muntra-treatment-23 is 23 (plan 6.2). */
+/** The key's numeric suffix: muntra-treatment-23 is 23 (plan 6.2). */
 export function defaultProcedureId(webKey: string): string | null {
   return /-(\d+)$/.exec(webKey)?.[1] ?? null;
 }
 
-export function procedureIdsFor(ctx: Context, eprId: string, webKey: string): string[] {
+/**
+ * The booking-system id to start from: the treatment's Muntra id on
+ * /behandlingar, else the one saved with its name, else the key's suffix
+ * (plan 6.2). Some keys have no suffix.
+ */
+export function startProcedureId(ctx: Context, registry: Registry | null, webKey: string): string | null {
+  const listed = registry?.treatments.find((t) => t.internalKey === webKey)?.eprTreatmentId;
+  return listed ?? ctx.treatments.get(webKey)?.eprTreatmentId ?? defaultProcedureId(webKey);
+}
+
+export function procedureIdsFor(
+  ctx: Context,
+  registry: Registry | null,
+  eprId: string,
+  webKey: string,
+): string[] {
   const ids = new Set(ctx.procedures.get(pairKey(eprId, webKey)));
-  const fallback = defaultProcedureId(webKey);
-  if (fallback) ids.add(fallback);
+  const start = startProcedureId(ctx, registry, webKey);
+  if (start) ids.add(start);
   return [...ids].sort();
 }
 
@@ -66,9 +81,14 @@ export function planPairs(ctx: Context, registry: Registry | null): Pair[] {
     if (offering.webSelectable || offering.eprActivated) keys.add(key);
   }
 
+  const toPair = pairMaker(ctx, registry);
+  return [...keys].sort().map((key) => toPair(key, selectable.has(key)));
+}
+
+function pairMaker(ctx: Context, registry: Registry | null) {
   const clinics = registry ? webClinics(registry) : new Map<string, WebClinic>();
   const treatments = new Map(registry?.treatments.map((t) => [t.internalKey, t.name]));
-  return [...keys].sort().map((key) => {
+  return (key: string, webSelectable: boolean): Pair => {
     const [eprId = "", webKey = ""] = key.split("|");
     return {
       key,
@@ -76,10 +96,32 @@ export function planPairs(ctx: Context, registry: Registry | null): Pair[] {
       webKey,
       clinicName: clinics.get(eprId)?.name ?? ctx.clinics.get(eprId)?.name ?? eprId,
       treatmentName: treatments.get(webKey) ?? ctx.treatments.get(webKey)?.name ?? webKey,
-      webSelectable: selectable.has(key),
-      procedureIds: procedureIdsFor(ctx, eprId, webKey),
+      webSelectable,
+      procedureIds: procedureIdsFor(ctx, registry, eprId, webKey),
     };
-  });
+  };
+}
+
+/**
+ * Every pair outside the plan at the clinics whose activation list is read, so
+ * a pair the list shows activated is measured in the same run (plan 6.1).
+ */
+export function unplannedPairs(
+  ctx: Context,
+  registry: Registry | null,
+  planned: Pair[],
+  clinicIds: string[],
+): Pair[] {
+  const inPlan = new Set(planned.map((p) => p.key));
+  const webKeys = registry
+    ? registry.treatments.map((t) => t.internalKey)
+    : [...ctx.treatments.values()].filter((t) => t.name !== null).map((t) => t.webKey);
+  const toPair = pairMaker(ctx, registry);
+  const keys = clinicIds.flatMap((eprId) => webKeys.map((webKey) => pairKey(eprId, webKey)));
+  return [...new Set(keys)]
+    .filter((key) => !inPlan.has(key))
+    .sort()
+    .map((key) => toPair(key, false));
 }
 
 /**

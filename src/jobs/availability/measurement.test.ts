@@ -8,7 +8,7 @@ import { SourceRequestError, StopError } from "../runtime/http";
 import { collect, failure } from "./collect";
 import { pairKey, type Context } from "./context";
 import { dailyRows, evaluate, type EvaluateInput, type PairResult } from "./evaluate";
-import { defaultProcedureId, planPairs, type Pair } from "./pairs";
+import { defaultProcedureId, planPairs, unplannedPairs, type Pair } from "./pairs";
 import { diffRegistry } from "./registry";
 import type { Registry } from "./sources/types";
 
@@ -49,6 +49,7 @@ function context(overrides: Partial<Context> = {}): Context {
     incidentThreshold: 0.3,
     requestsToday: { web: 0, epr: 0 },
     activationFetchedAt: null,
+    activationFinishedAt: null,
     dailyValueExists: false,
     ...overrides,
   };
@@ -301,7 +302,14 @@ describe("diffRegistry", () => {
       treatments: new Map([
         [
           CHECKUP,
-          { id: 1, webKey: CHECKUP, name: "Basundersökning", slug: "basundersokning", eprTreatmentId: "1" },
+          {
+            id: 1,
+            webKey: CHECKUP,
+            name: "Basundersökning",
+            slug: "basundersokning",
+            eprTreatmentId: "1",
+            idSince: null,
+          },
         ],
       ]),
       offerings: new Map([
@@ -354,6 +362,43 @@ describe("diffRegistry", () => {
     expect(kinds(measuredAt)).toEqual(["epr_activation_changed"]);
   });
 
+  it("records no activation change where the list is read with the treatment's Muntra id for the first time", () => {
+    const NEW_PATIENT = "tandhygienist-ny";
+    const ctx = context({
+      previousRun: { id: 7, maxLeadDays: 90 },
+      registryRun: { id: 7, maxLeadDays: 90 },
+      activationFetchedAt: measuredAt,
+      treatments: new Map([
+        [
+          NEW_PATIENT,
+          {
+            id: 3,
+            webKey: NEW_PATIENT,
+            name: "Tandhygienistbehandling ny patient",
+            slug: "tandhygienistbehandling-ny",
+            eprTreatmentId: "886",
+            idSince: measuredAt,
+          },
+        ],
+      ]),
+    });
+    const input = {
+      ctx,
+      registry: null,
+      activation: new Map([["a", new Map([["886", new Set(["c1"])]])]]),
+      procedureIds: new Map(),
+      eprSlots: new Map(),
+    };
+    const first = diffRegistry({ ...input, firstIdRead: new Set([NEW_PATIENT]) });
+    expect(first.offerings).toEqual([
+      { eprId: "a", webKey: NEW_PATIENT, webSelectable: false, eprActivated: true },
+    ]);
+    expect(first.procedures).toEqual([{ eprId: "a", webKey: NEW_PATIENT, procedureId: "886" }]);
+    expect(first.events).toEqual([]);
+    // Later, the same list is a change.
+    expect(diffRegistry(input).events.map((e) => e.kind)).toEqual(["epr_activation_changed"]);
+  });
+
   it("adds the procedure ids the web's slots named", () => {
     const writes = diffRegistry({
       ctx: context(),
@@ -375,9 +420,16 @@ describe("planPairs", () => {
       treatments: new Map([
         [
           CHECKUP,
-          { id: 1, webKey: CHECKUP, name: "Basundersökning", slug: "basundersokning", eprTreatmentId: "1" },
+          {
+            id: 1,
+            webKey: CHECKUP,
+            name: "Basundersökning",
+            slug: "basundersokning",
+            eprTreatmentId: "1",
+            idSince: null,
+          },
         ],
-        [AKUT, { id: 2, webKey: AKUT, name: "Akut", slug: "akut", eprTreatmentId: "23" }],
+        [AKUT, { id: 2, webKey: AKUT, name: "Akut", slug: "akut", eprTreatmentId: "23", idSince: null }],
       ]),
       offerings: new Map([
         [pairKey("a", CHECKUP), { webSelectable: true, eprActivated: true }],
@@ -387,6 +439,64 @@ describe("planPairs", () => {
     expect(planPairs(ctx, null).map((p) => [p.key, p.webSelectable, p.procedureIds])).toEqual([
       [pairKey("a", CHECKUP), true, ["1"]],
       [pairKey("a", AKUT), false, ["23"]],
+    ]);
+  });
+
+  it("starts from the Muntra id on /behandlingar for a key without one", () => {
+    const NEW_PATIENT = "tandhygienist-ny";
+    const ctx = context({
+      treatments: new Map([
+        [
+          NEW_PATIENT,
+          {
+            id: 3,
+            webKey: NEW_PATIENT,
+            name: "Tandhygienistbehandling ny patient",
+            slug: "tandhygienistbehandling-ny",
+            eprTreatmentId: "886",
+            idSince: null,
+          },
+        ],
+      ]),
+      offerings: new Map([[pairKey("a", NEW_PATIENT), { webSelectable: false, eprActivated: true }]]),
+    });
+    // The id saved with the name, and the one on /behandlingar when the page was read.
+    expect(planPairs(ctx, null)[0]?.procedureIds).toEqual(["886"]);
+    const listed = {
+      ...registryStub(),
+      treatments: [
+        {
+          internalKey: NEW_PATIENT,
+          slug: "tandhygienistbehandling-ny",
+          name: "Tandhygienistbehandling ny patient",
+          eprTreatmentId: "887",
+        },
+      ],
+    };
+    expect(planPairs(ctx, listed)[0]?.procedureIds).toEqual(["887"]);
+  });
+});
+
+describe("unplannedPairs", () => {
+  it("gives every other pair at the clinics whose list is read, in Muntra only", () => {
+    const registry = {
+      ...registryStub(),
+      treatments: [
+        { internalKey: CHECKUP, slug: "basundersokning", name: "Basundersökning", eprTreatmentId: "1" },
+        { internalKey: AKUT, slug: "akut", name: "Akut", eprTreatmentId: "23" },
+      ],
+    };
+    const planned = [pair("a")];
+    expect(
+      unplannedPairs(context(), registry, planned, ["a", "b"]).map((p) => [
+        p.key,
+        p.webSelectable,
+        p.procedureIds,
+      ]),
+    ).toEqual([
+      [pairKey("a", AKUT), false, ["23"]],
+      [pairKey("b", CHECKUP), false, ["1"]],
+      [pairKey("b", AKUT), false, ["23"]],
     ]);
   });
 });
@@ -399,6 +509,7 @@ describe("collect", () => {
     timeZone: "Europe/Stockholm",
     clock,
     activationClinics: [],
+    unplanned: [],
     activationUntil: measuredAt.getTime() + 1,
     removed: [],
     bookingLimit: bookingLimit(measuredAt, 90),
@@ -501,6 +612,38 @@ describe("collect", () => {
     expect(asked.sort()).toEqual(["1", "44"]);
     expect(result.pairs[0]?.procedureIds).toEqual(["1", "44"]);
     expect(result.remeasured).toBe(0);
+  });
+
+  it("measures a pair the activation list shows activated in the same run, though the plan didn't have it", async () => {
+    const asked: string[] = [];
+    const result = await collect({
+      ...base,
+      pairs: [],
+      activationClinics: ["b", "c"],
+      unplanned: [pair("b", AKUT, false), pair("c", AKUT, false)],
+      sources: {
+        web: {
+          key: "web",
+          readRegistry: async () => registryStub(),
+          readSlots: async () => {
+            throw new Error("must not be called");
+          },
+        },
+        epr: {
+          key: "epr",
+          readSlots: async (clinic) => {
+            asked.push(clinic);
+            return [slot("2026-11-04T08:00:00Z", "c1", "23")];
+          },
+          readActivation: async (clinic) =>
+            new Map(clinic === "b" ? [["23", new Set(["c1"])]] : [["1", new Set(["c2"])]]),
+        },
+      },
+    });
+    expect(asked).toEqual(["b"]);
+    expect(result.pairs.map((p) => p.key)).toEqual([pairKey("b", AKUT)]);
+    expect(result.results.get(pairKey("b", AKUT))).toMatchObject({ web: null, epr: { kind: "slots" } });
+    expect(result.activationComplete).toBe(true);
   });
 
   it("skips the activation list when its time is up", async () => {

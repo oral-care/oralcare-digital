@@ -81,6 +81,8 @@
       "changeKinds": {
         "treatment_added": "{treatment} was added on oralcare.se",
         "treatment_removed": "{treatment} was removed from oralcare.se",
+        "treatment_added_menu": "{treatment} was added to the booking menu",
+        "treatment_removed_menu": "{treatment} was removed from the booking menu",
         "treatment_renamed": "{before} is now called {after}",
         "clinic_added": "{clinic} was added to oralcare.se",
         "clinic_removed": "{clinic} was removed from oralcare.se",

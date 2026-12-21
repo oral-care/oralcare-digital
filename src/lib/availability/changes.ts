@@ -10,7 +10,8 @@ export const CHANGE_COLUMNS = `e.kind,
   (SELECT n.name FROM core.treatment_name n WHERE n.treatment_id = e.treatment_id ORDER BY lower(n.valid_during) DESC LIMIT 1) AS treatment,
   e.before, e.after,
   (SELECT r.name FROM core.region r WHERE r.country_id = e.country_id AND r.key = e.before->>'region') AS region_before,
-  (SELECT r.name FROM core.region r WHERE r.country_id = e.country_id AND r.key = e.after->>'region') AS region_after`;
+  (SELECT r.name FROM core.region r WHERE r.country_id = e.country_id AND r.key = e.after->>'region') AS region_after,
+  (SELECT j.details->>'treatmentList' = 'true' FROM core.job_run j WHERE j.id = e.to_run_id) AS treatment_list`;
 
 export type ChangeRow = {
   kind: string;
@@ -20,6 +21,8 @@ export type ChangeRow = {
   after: Record<string, unknown> | null;
   region_before: string | null;
   region_after: string | null;
+  /** The measurement read every active treatment on /behandlingar, not only the booking menu (plan 6.5). */
+  treatment_list: boolean | null;
 };
 
 export function changeLine(row: ChangeRow): string {
@@ -41,6 +44,11 @@ export function changeLine(row: ChangeRow): string {
         clinic,
         treatment,
       });
+    // Before 21 December 2026 only the booking menu was read, so a treatment
+    // was added to or removed from the menu, not oralcare.se (plan 6.5).
+    case "treatment_added":
+    case "treatment_removed":
+      return t(key(row.treatment_list ? row.kind : `${row.kind}_menu`), { treatment });
     case "max_lead_changed":
       return t(key(row.kind), {
         before: Number(row.before?.days ?? 0),
