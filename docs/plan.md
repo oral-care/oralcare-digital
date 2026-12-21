@@ -185,7 +185,7 @@ Rubrik "What patients see" och texten "Free slots patients can book online on or
 Rad 1 är de fyra första korten och rad 2 de fyra sista. Varje kort visar antal kliniker ("1 clinic", "12 clinics") och texten. Varje rad räknar alla kliniker i filtret en gång, utom kliniker som inte kunde mätas (avsnitt 5.7). Kortet Slots not online får orange bakgrund när antalet är över 0.
 
 - **Month ahead**, "Next 30 days, from today": en text i två stycken (avsnitt 5.6).
-- **Free slots over time**, för vald period: en linje per behandling i en fast färg (svart, OC Green 500, OC Orange 400, OC Green 400, OC Green 600, OC Orange 700 och grått), fyra jämna steg på y-axeln och omkring sju datum på x-axeln. Ändringar i utbudet visas som en streckad orange linje med en punkt. När man hovrar visas en lodrät linje och en ruta med datumet, varje linjes värde och dagens ändringar. Förklaringen under grafen slår av och på linjer.
+- **Free slots over time**, för vald period: en linje per behandling i en fast färg (svart, OC Green 500, OC Orange 400, OC Green 400, OC Green 600, OC Orange 700 och grått), fyra jämna steg på y-axeln och omkring sju datum på x-axeln. Ändringar i utbudet visas som en streckad orange linje med en punkt. Dagar utan värde visas som en streckad linje i linjens färg, rakt från värdet före till värdet efter. Dagar utan värde i början eller slutet av perioden har ingen linje. När man hovrar visas en lodrät linje och en ruta med datumet, varje linjes värde och dagens ändringar. Förklaringen under grafen slår av och på linjer.
 - **Inga träffar:** ger filtren inga kliniker visas "Nothing matches these filters" och länken "Clear filters" i stället för resten av sidan.
 - **Details**, med valet By treatment eller By clinic:
   - By treatment: Treatment, Free slots, Online at ("{N} of {M} clinics"), Typical wait, en minigraf för perioden och Vs previous period (grön när den ökar, orange när den minskar, grå vid 0%). Bara behandlingar med data i filtret visas. Ett klick visar behandlingen By clinic.
@@ -217,7 +217,7 @@ Rad 1 är de fyra första korten och rad 2 de fyra sista. Varje kort visar antal
 
 Rader som inte är online är gråa. Har Muntra 0 tider är Slots not online och First free slot online tomma.
 
-- **Free slots over time** för klinikens behandlingar. En klinik utan något online får en linje på 0, "All treatments", de dagar den mättes. Dagar utan mätning är luckor.
+- **Free slots over time** för klinikens behandlingar. En klinik utan något online får en linje på 0, "All treatments", de dagar den mättes. Dagar utan mätning är streckade, som i avsnitt 4.4.
 
 ### 4.7 Patient vs Muntra
 
@@ -443,7 +443,7 @@ Sätts per klinik och behandling som är online. Startvärden, som ligger i en t
 ### 5.5 Today och perioder
 
 - **Today** och korten använder den senaste lyckade mätningen. Är den inte från idag, till exempel före dagens första mätning, heter rubriken i stället mätningens datum.
-- **Dagsvärdet** är mätningen för schemapunkt 08. Misslyckas den görs ett nytt försök kl 09, märkt som sent. Lyckas inget av dem blir mätningen för schemapunkt 10 dagens värde, också märkt som sent. Saknas alla tre får dagen inget dagsvärde, och luckan syns i grafen.
+- **Dagsvärdet** är mätningen för schemapunkt 08. Misslyckas den görs ett nytt försök kl 09, märkt som sent. Lyckas inget av dem blir mätningen för schemapunkt 10 dagens värde, också märkt som sent. Saknas alla tre får dagen inget dagsvärde, och grafen visar en streckad linje över dagen (avsnitt 4.4).
 - **Graferna** använder dagsvärdena. Över kliniker summeras tiderna för varje behandling. Behandlingar summeras aldrig med varandra.
 - **Perioder:** Last 7, 30 och 90 days räknas bakåt från idag. This month och Last month följer kalendern.
 - **Vs previous period:** genomsnittet av dagsvärdena i perioden jämfört med lika många dagar närmast före. Visas som +N% eller -N%, eller n/a om det saknas data.
@@ -463,7 +463,7 @@ Byggs av tiderna inom 30 dagar på oralcare.se i senaste mätningen, för filtre
 
 - Ett värde som inte kunde mätas (avsnitt 6.4) visas som n/a. Det räknas aldrig som 0, Not online eller Activated.
 - **Klinikens läge:** Availability och Waiting time räknas bara när alla klinikens behandlingar i filtret kunde mätas på oralcare.se i mätningen. Annars visas n/a, och kliniken räknas inte i korten. Under korten står då "{N} clinics could not be measured."
-- **Summor över kliniker,** alltså Free slots, Online at och Typical wait i By treatment, Month ahead, grafen, minigrafen och Vs previous period, visas bara när alla kliniker i filtret kunde mätas för behandlingen. Annars visas n/a, och i graferna blir det en lucka den dagen. Month ahead visar då "Month ahead can't be shown: {N} clinics could not be measured in the latest measurement."
+- **Summor över kliniker,** alltså Free slots, Online at och Typical wait i By treatment, Month ahead, grafen, minigrafen och Vs previous period, visas bara när alla kliniker i filtret kunde mätas för behandlingen. Annars visas n/a, och grafen visar en streckad linje över dagen (avsnitt 4.4). Month ahead visar då "Month ahead can't be shown: {N} clinics could not be measured in the latest measurement."
 - **Slots not online** för en klinik visas som n/a om någon av dess behandlingar inte kunde jämföras.
 
 ### 5.8 Vad som räknas
