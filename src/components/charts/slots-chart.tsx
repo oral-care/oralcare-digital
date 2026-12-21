@@ -16,8 +16,8 @@ import type { ChartColor, ChartMarker, ChartSeries } from "./types";
 // colour, straight over days without a daily value, and changes in the
 // offering as a dashed orange line with a dot. Hovering shows a vertical line
 // and a box with the date, each line's value (n/a on a day without one) and
-// the day's changes. The legend under the chart hides and shows lines, kept in
-// the address so a link shows the same.
+// the day's changes, also on a day where no line has a value. The legend under
+// the chart hides and shows lines, kept in the address so a link shows the same.
 
 const SWATCH: Record<ChartColor, string> = {
   1: "bg-chart-1",
@@ -166,6 +166,8 @@ export function SlotsChart({
               cursor={{ stroke: "var(--chart-guide)" }}
               position={{ y: 0 }}
               isAnimationActive={false}
+              // The box also shows on a day without a value, with its date and n/a for each line.
+              filterNull={false}
               content={<Tip days={days} series={visible} markers={markers} />}
             />
             {visible.map((s) => (
