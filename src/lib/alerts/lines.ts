@@ -28,6 +28,14 @@ export function alertLine(alert: StoredAlert, timeZone: string = STOCKHOLM): Ale
         headline: t(key("headline"), { time: pointTime }),
         fact: t(key("fact"), { retryTime: time(p.retryAt), error: text(p.error) }),
       };
+    case "registry_not_saved":
+      return {
+        headline: t(key("headline"), { time: pointTime }),
+        fact: t(key("fact"), {
+          clinics: typeof p.clinics === "number" ? p.clinics : 0,
+          error: text(p.error),
+        }),
+      };
     case "schema_version":
       return {
         headline: t(key("headline"), { time: pointTime }),

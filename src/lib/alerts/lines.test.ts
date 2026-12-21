@@ -73,3 +73,37 @@ describe("the failed bookings alert", () => {
     expect(none.fact).toBe("New booking at 09:00. No code was logged.");
   });
 });
+
+describe("the measurement alerts with an error code", () => {
+  const alert = (type: StoredAlert["type"], payload: Record<string, unknown>): StoredAlert => ({
+    id: 2,
+    type,
+    payload,
+    createdAt,
+    point: new Date("2026-12-16T15:00:00Z"),
+  });
+
+  it("names the code a failed measurement stopped on", () => {
+    const line = alertLine(
+      alert("measurement_failed", {
+        retryAt: "2026-12-16T16:10:00Z",
+        error: "db:23P01:clinic_external_id_value_no_overlap",
+      }),
+    );
+    expect(line).toEqual({
+      headline: "The 16:00 measurement failed",
+      fact: "The retry at 17:10 also failed. Error: db:23P01:clinic_external_id_value_no_overlap.",
+    });
+  });
+
+  it("says a measurement was saved without the registry changes, and how many clinics it couldn't measure", () => {
+    const code = "registry_save:db:23P01:clinic_external_id_value_no_overlap";
+    expect(alertLine(alert("registry_not_saved", { clinics: 1, error: code }))).toEqual({
+      headline: "The 16:00 measurement was saved without the changes on oralcare.se",
+      fact: `1 clinic could not be measured, and the next measurement tries to save the changes again. Error: ${code}.`,
+    });
+    expect(alertLine(alert("registry_not_saved", { clinics: 0, error: code })).fact).toMatch(
+      /^Every clinic already in the app was measured, and/,
+    );
+  });
+});

@@ -85,8 +85,8 @@ export function diffRegistry({
     procedures: [],
     events: [],
   };
-  // Changes are relative to an earlier measurement. The first one only fills the registry.
-  const hasPrevious = ctx.previousRun !== null;
+  // Changes are relative to the last measurement that saved the registry. The first one only fills it.
+  const hasPrevious = ctx.registryRun !== null;
   const event = (e: ChangeEvent) => {
     if (hasPrevious) writes.events.push(e);
   };
@@ -217,7 +217,7 @@ export function diffRegistry({
       });
     }
 
-    const previousMaxLead = ctx.previousRun?.maxLeadDays ?? null;
+    const previousMaxLead = ctx.registryRun?.maxLeadDays ?? null;
     if (previousMaxLead !== null && previousMaxLead !== registry.maxLeadDays) {
       event({
         kind: "max_lead_changed",

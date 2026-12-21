@@ -1,6 +1,7 @@
 import type { Client } from "pg";
 
 import { saveAlerts } from "../runtime/alert-mail";
+import { errorCode, JobError } from "../runtime/error-code";
 import type { RunFinish } from "../runtime/lock";
 import type { Context } from "./context";
 import type { DailyRow, Evaluation, Source } from "./evaluate";
@@ -9,7 +10,17 @@ import type { RegistryWrites } from "./registry";
 // Step 8 of a measurement (plan 6.1): everything in one transaction, which
 // starts by checking that the lock is still the run's own. If it isn't, nothing
 // is written. Rows go in as JSON sets, so a measurement is a handful of
-// statements whatever the number of pairs.
+// statements whatever the number of pairs. When the registry changes can't be
+// written, the transaction is rolled back with a RegistrySaveError, and the run
+// saves the measurement again without them.
+
+/** The registry changes could not be written. Nothing was saved. */
+export class RegistrySaveError extends JobError {
+  constructor(error: unknown) {
+    super(`registry_save:${errorCode(error)}`);
+    this.name = "RegistrySaveError";
+  }
+}
 
 export type PersistInput = {
   ctx: Context;
@@ -37,7 +48,9 @@ export async function persist(client: Client, input: PersistInput): Promise<bool
       return false;
     }
 
-    const ids = await writeRegistry(client, input);
+    const ids = await writeRegistry(client, input).catch((error: unknown) => {
+      throw new RegistrySaveError(error);
+    });
     await writeMeasurements(client, input, ids);
     await saveAlerts(
       client,
@@ -100,7 +113,7 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
   );
   const regionId = (key: string) => {
     const id = regionIds.get(key);
-    if (id === undefined) throw new Error(`Region ${key} is missing`);
+    if (id === undefined) throw new JobError("region_missing");
     return id;
   };
 
@@ -117,7 +130,7 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
     );
   const lookup = (ids: Map<string, number>) => (eprId: string) => {
     const id = ids.get(eprId);
-    if (id === undefined) throw new Error(`Clinic ${eprId} is missing`);
+    if (id === undefined) throw new JobError("clinic_missing");
     return id;
   };
 
@@ -218,7 +231,7 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
   );
   const treatment = (webKey: string) => {
     const id = treatmentIds.get(webKey);
-    if (id === undefined) throw new Error(`Treatment ${webKey} is missing`);
+    if (id === undefined) throw new JobError("treatment_missing");
     return id;
   };
 
@@ -289,7 +302,7 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
          AS x(kind text, clinic_id int, treatment_id int, before jsonb, after jsonb, epr_slots int)`,
       [
         countryId,
-        ctx.previousRun?.id ?? null,
+        ctx.registryRun?.id ?? null,
         runId,
         json(
           writes.events.map((e) => ({

@@ -40,7 +40,14 @@ export type Context = {
   offerings: Map<string, StoredOffering>;
   procedures: Map<string, Set<string>>;
   shortestLeadMinutes: number | null;
+  /** The last successful measurement with an earlier schedule point, for the alerts that need two runs. */
   previousRun: { id: number; maxLeadDays: number | null } | null;
+  /**
+   * The last such measurement that also saved its registry changes: what the
+   * registry and the booking limit are compared with (plan 6.5). It differs from
+   * previousRun only after a measurement saved without them (plan 6.1).
+   */
+  registryRun: { id: number; maxLeadDays: number | null } | null;
   previousPairs: Map<string, PreviousPair>;
   thresholds: Map<string | null, Thresholds & { id: number }>;
   incidentThreshold: number;
@@ -50,6 +57,9 @@ export type Context = {
 };
 
 export const pairKey = (eprId: string, webKey: string) => `${eprId}|${webKey}`;
+
+/** The run log's registry value for a measurement saved without its registry changes (plan 6.1). */
+export const REGISTRY_NOT_SAVED = "not_saved";
 
 export async function loadContext(
   client: Client,
@@ -139,19 +149,23 @@ export async function loadContext(
     [countryId, webSourceId, input.now],
   );
 
-  // The last successful measurement with an earlier schedule point (plan 6.1).
-  // Step 1's runs proved the chain without measuring, so they have no maxLeadDays.
-  const previous = await client.query<{ id: string; max_lead_days: number | null }>(
-    `SELECT id, (details->>'maxLeadDays')::int AS max_lead_days FROM core.job_run
-     WHERE job = 'availability' AND country_id = $1 AND status = 'succeeded'
-       AND schedule_point < $2 AND details ? 'maxLeadDays'
-     ORDER BY schedule_point DESC, id DESC LIMIT 1`,
-    [countryId, input.point],
-  );
-  const previousRow = previous.rows[0];
-  const previousRun = previousRow
-    ? { id: Number(previousRow.id), maxLeadDays: previousRow.max_lead_days }
-    : null;
+  // The last successful measurement with an earlier schedule point (plan 6.1),
+  // and the last one that saved its registry changes too. Step 1's runs proved
+  // the chain without measuring, so they have no maxLeadDays.
+  const lastRun = async (registrySaved: boolean) => {
+    const result = await client.query<{ id: string; max_lead_days: number | null }>(
+      `SELECT id, (details->>'maxLeadDays')::int AS max_lead_days FROM core.job_run
+       WHERE job = 'availability' AND country_id = $1 AND status = 'succeeded'
+         AND schedule_point < $2 AND details ? 'maxLeadDays'
+         AND ($3::boolean IS FALSE OR details->>'registry' IS DISTINCT FROM $4)
+       ORDER BY schedule_point DESC, id DESC LIMIT 1`,
+      [countryId, input.point, registrySaved, REGISTRY_NOT_SAVED],
+    );
+    const row = result.rows[0];
+    return row ? { id: Number(row.id), maxLeadDays: row.max_lead_days } : null;
+  };
+  const previousRun = await lastRun(false);
+  const registryRun = await lastRun(true);
 
   const previousPairs = new Map<string, PreviousPair>();
   if (previousRun) {
@@ -248,6 +262,7 @@ export async function loadContext(
     }, new Map<string, Set<string>>()),
     shortestLeadMinutes: lead.rows[0]?.minutes ?? null,
     previousRun,
+    registryRun,
     previousPairs,
     thresholds: new Map(
       thresholds.rows.map((r) => [

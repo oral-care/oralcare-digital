@@ -4,6 +4,7 @@
 /** Raised by a measurement, sent in the alert e-mails. */
 export const MEASUREMENT_ALERTS = [
   "measurement_failed",
+  "registry_not_saved",
   "schema_version",
   "incident",
   "low_coverage",

@@ -98,6 +98,10 @@
       "headline": "The {time} measurement failed",
       "fact": "The retry at {retryTime} also failed. Error: {error}."
     },
+    "registry_not_saved": {
+      "headline": "The {time} measurement was saved without the changes on oralcare.se",
+      "fact": "{clinics, plural, =0 {Every clinic already in the app was measured} one {# clinic could not be measured} other {# clinics could not be measured}}, and the next measurement tries to save the changes again. Error: {error}."
+    },
     "schema_version": {
       "headline": "The {time} measurement was skipped",
       "fact": "The database version ({database}) doesn't match the code ({code})."

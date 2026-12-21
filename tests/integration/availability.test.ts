@@ -425,3 +425,136 @@ describe("a day of measurements", () => {
     ]);
   });
 });
+
+describe("a save that fails", () => {
+  // A fault in the save that nobody has seen yet, played by a trigger that
+  // rejects every insert into one table with a database error.
+  async function failInserts(table: string, sqlstate: string, constraint: string) {
+    await owner.query(
+      `CREATE FUNCTION core.test_fail_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+       BEGIN RAISE EXCEPTION 'test fault' USING ERRCODE = '${sqlstate}', CONSTRAINT = '${constraint}'; END $$`,
+    );
+    await owner.query(
+      `CREATE TRIGGER test_fail_insert BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION core.test_fail_insert()`,
+    );
+    return async () => {
+      await owner.query(`DROP TRIGGER test_fail_insert ON ${table}`);
+      await owner.query("DROP FUNCTION core.test_fail_insert()");
+    };
+  }
+
+  // The registry the day ended with, where one clinic is now listed under a new Muntra id.
+  const changed = fixtureRegistry();
+  changed.clinics = [
+    ...changed.clinics,
+    { ...changed.clinics[0]!, eprId: "9998", slug: "ny-klinik", name: "Ny klinik" },
+  ];
+  changed.selectable.set(CHECKUP, changed.selectable.get(CHECKUP)!.slice(0, 2));
+  changed.treatments = changed.treatments.filter((t) => t.internalKey !== WHITENING);
+  changed.selectable.delete(WHITENING);
+  changed.maxLeadDays = 60;
+  const moving = changed.selectable.get(CHECKUP)![1]!.eprId;
+  const renumber = <T extends { eprId: string }>(c: T): T =>
+    c.eprId === moving ? { ...c, eprId: "9997" } : c;
+  changed.clinics = changed.clinics.map(renumber);
+  changed.selectable.set(CHECKUP, changed.selectable.get(CHECKUP)!.map(renumber));
+  const code = "registry_save:db:23P01:clinic_external_id_value_no_overlap";
+
+  it("saves the measurement for the clinics already known when the registry changes can't be saved", async () => {
+    web.registry = changed;
+    const restore = await failInserts(
+      "core.clinic_external_id",
+      "23P01",
+      "clinic_external_id_value_no_overlap",
+    );
+    try {
+      expect(await run("2026-11-07T07:10:00Z")).toMatchObject({ status: "succeeded" });
+    } finally {
+      await restore();
+    }
+    const runId = runIds["2026-11-07T07:10:00Z"]!;
+
+    const [log] = await rows<{ details: Record<string, unknown>; error_codes: string[] }>(
+      "SELECT details, error_codes FROM core.job_run WHERE id = $1",
+      [runId],
+    );
+    expect(log?.error_codes).toEqual([code]);
+    expect(log?.details).toMatchObject({
+      registry: "not_saved",
+      activationFetched: false,
+      changes: 0,
+      registryNotSaved: { unmeasuredClinics: 1, leftOut: 1 },
+    });
+
+    // The clinic that moved is n/a on the web, never Not online. Muntra's answer
+    // for its old id is kept as it is (no slots, nobody activated), and the rest is measured.
+    expect(await measurement(runId, moving, CHECKUP, "oralcare_se")).toMatchObject({
+      status: "could_not_be_measured",
+      reason: "registry_not_saved",
+    });
+    expect(await measurement(runId, moving, CHECKUP, "muntra")).toMatchObject({ status: "not_offered" });
+    expect(await measurement(runId, SLOT_CLINIC, CHECKUP, "oralcare_se")).toMatchObject({
+      status: "measured",
+    });
+    expect(await comparison(runId, moving, CHECKUP)).toMatchObject({ web_slots: null });
+    const [daily] = await rows<{ count: number }>(
+      `SELECT count(*)::int AS count FROM availability.daily_value x ${PAIR}
+       WHERE x.day = '2026-11-07' AND e.external_id = $1 AND x.status = 'measured'`,
+      [SLOT_CLINIC],
+    );
+    expect(daily?.count).toBeGreaterThan(0);
+
+    // Nothing in the registry changed, and the alert says why.
+    expect(await rows("SELECT 1 FROM core.clinic_external_id WHERE external_id = '9997'")).toEqual([]);
+    expect(await rows("SELECT 1 FROM availability.change_event WHERE to_run_id = $1", [runId])).toEqual([]);
+    expect(
+      await rows("SELECT payload FROM core.alert WHERE job_run_id = $1 AND type = 'registry_not_saved'", [
+        runId,
+      ]),
+    ).toEqual([{ payload: { point: "2026-11-07T07:00:00.000Z", clinics: 1, error: code } }]);
+  });
+
+  it("saves the registry changes at the next measurement, as changes since the last saved registry", async () => {
+    expect(await run("2026-11-07T09:10:00Z")).toMatchObject({ status: "succeeded" });
+    const runId = runIds["2026-11-07T09:10:00Z"]!;
+
+    const [log] = await rows<{ details: Record<string, unknown>; error_codes: string[] | null }>(
+      "SELECT details, error_codes FROM core.job_run WHERE id = $1",
+      [runId],
+    );
+    expect(log).toMatchObject({ error_codes: null, details: { registry: "read" } });
+    expect(await measurement(runId, "9997", CHECKUP, "oralcare_se")).toMatchObject({ status: "measured" });
+    const events = await rows<{ kind: string; epr_id: string; from_run_id: string }>(
+      `SELECT x.kind, e.external_id AS epr_id, x.from_run_id FROM availability.change_event x
+       JOIN core.clinic_external_id e ON e.clinic_id = x.clinic_id AND upper_inf(e.valid_during)
+         AND e.source_system_id = (SELECT id FROM core.source_system WHERE key = 'muntra')
+       WHERE x.to_run_id = $1 AND x.kind IN ('clinic_added', 'clinic_removed') ORDER BY x.kind`,
+      [runId],
+    );
+    const lastSaved = String(runIds["2026-11-06T21:10:00Z"]);
+    expect(events).toEqual([
+      { kind: "clinic_added", epr_id: "9997", from_run_id: lastSaved },
+      { kind: "clinic_removed", epr_id: moving, from_run_id: lastSaved },
+    ]);
+  });
+
+  it("saves and alerts the database's code when the measurement itself can't be saved", async () => {
+    const restore = await failInserts("availability.measurement", "23514", "measurement_status");
+    try {
+      expect(await run("2026-11-07T11:10:00Z")).toMatchObject({ status: "failed" });
+      expect(await run("2026-11-07T12:10:00Z")).toMatchObject({ status: "failed" });
+    } finally {
+      await restore();
+    }
+    for (const iso of ["2026-11-07T11:10:00Z", "2026-11-07T12:10:00Z"]) {
+      expect(await rows("SELECT status, error_codes FROM core.job_run WHERE id = $1", [runIds[iso]])).toEqual(
+        [{ status: "failed", error_codes: ["db:23514:measurement_status"] }],
+      );
+    }
+    expect(
+      await rows("SELECT payload->>'error' AS error FROM core.alert WHERE job_run_id = $1", [
+        runIds["2026-11-07T12:10:00Z"],
+      ]),
+    ).toEqual([{ error: "db:23514:measurement_status" }]);
+  });
+});
