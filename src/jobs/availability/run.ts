@@ -14,6 +14,7 @@ import { startMeter } from "../runtime/measure";
 import { availabilityDecision } from "../runtime/schedule";
 import { collect, failure, type Sources } from "./collect";
 import { loadContext, REGISTRY_NOT_SAVED, type Context } from "./context";
+import { followMoves, movedClinics } from "./moved";
 import { dailyRows, evaluate, type Evaluation, type FormatProblem, type PairResult } from "./evaluate";
 import { planPairs, removedTreatments, webClinics, type Pair } from "./pairs";
 import { persist, RegistrySaveError } from "./persist";
@@ -214,7 +215,7 @@ async function measure(run: {
   const measuredAt = new Date(startedAt);
   const timeZone = market.timeZone;
 
-  const ctx = await withClient(url, (client) =>
+  const stored = await withClient(url, (client) =>
     loadContext(client, {
       countryCode: market.code,
       point,
@@ -227,8 +228,8 @@ async function measure(run: {
   const guard = new RunGuard(startedAt + DEADLINE_MS, clock);
   const client = (limits: typeof WEB_LIMITS, used: number) =>
     new SourceClient({ ...limits, budget: Math.max(0, limits.dailyBudget - used) }, guard, run.deps?.fetcher);
-  const webClient = client(WEB_LIMITS, ctx.requestsToday.web);
-  const eprClient = client(EPR_LIMITS, ctx.requestsToday.epr);
+  const webClient = client(WEB_LIMITS, stored.requestsToday.web);
+  const eprClient = client(EPR_LIMITS, stored.requestsToday.epr);
   const sources = run.deps?.sources ?? { web: new OralcareSe(webClient), epr: new Muntra(eprClient) };
 
   // Step 2: the registry. If a page fails, the stored registry is measured and nothing in it changes.
@@ -242,6 +243,9 @@ async function measure(run: {
     registryError = reason;
     if (format) registryProblems.push(format);
   }
+  // A clinic the web lists under a new Muntra id is measured as the same clinic (plan 6.5).
+  const moves = movedClinics(stored, registry);
+  const ctx = followMoves(stored, moves);
 
   const maxLeadDays = registry?.maxLeadDays ?? ctx.previousRun?.maxLeadDays ?? WINDOW_DAYS;
   const leadMinutes = estimateLeadMinutes(ctx.shortestLeadMinutes);
@@ -266,9 +270,9 @@ async function measure(run: {
   });
 
   const previousMaxLead = ctx.previousRun?.maxLeadDays ?? null;
-  const assess = (measured: Pair[], results: Map<string, PairResult>) =>
+  const assess = (context: Context, measured: Pair[], results: Map<string, PairResult>) =>
     evaluate({
-      ctx,
+      ctx: context,
       pairs: measured,
       results,
       activation: collected.activation,
@@ -278,7 +282,7 @@ async function measure(run: {
       stopped: collected.stopped,
       withdrawn: collected.withdrawn.map((webKey) => ({
         webKey,
-        name: ctx.treatments.get(webKey)?.name ?? webKey,
+        name: context.treatments.get(webKey)?.name ?? webKey,
       })),
       otherFormatProblems: [...registryProblems, ...collected.formatProblems],
       maxLeadChange:
@@ -286,13 +290,14 @@ async function measure(run: {
           ? { before: previousMaxLead, after: registry.maxLeadDays }
           : null,
     });
-  const evaluation = assess(collected.pairs, collected.results);
+  const evaluation = assess(ctx, collected.pairs, collected.results);
   const writes = diffRegistry({
     ctx,
     registry,
     activation: collected.activation,
     procedureIds: new Map(collected.pairs.map((p) => [p.key, new Set(p.procedureIds)])),
     eprSlots: evaluation.eprSlots14,
+    moves,
   });
 
   const pointHour = zonedParts(point, timeZone).hour;
@@ -344,6 +349,7 @@ async function measure(run: {
             incident: saved.evaluation.incident !== null,
             stopped: collected.stopped,
             changes: saved.writes.events.length,
+            clinicMoves: saved.writes.clinicMoves.length,
             alerts: saved.evaluation.alerts.length,
             dailyValue: writeDaily,
             ...extra.details,
@@ -363,8 +369,9 @@ async function measure(run: {
     console.error(
       `availability ${market.code} run ${run.runId} ${error.code}, saved without registry changes`,
     );
-    const kept = withoutRegistry({ ctx, pairs: collected.pairs, results: collected.results, writes });
-    const reduced = assess(kept.pairs, kept.results);
+    const kept = withoutRegistry({ ctx: stored, pairs: collected.pairs, results: collected.results, writes });
+    // Pairs are back under the Muntra ids stored for their clinics, so they are assessed as stored.
+    const reduced = assess(stored, kept.pairs, kept.results);
     reduced.alerts.push({
       type: "registry_not_saved",
       subject: "-",

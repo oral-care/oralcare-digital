@@ -134,6 +134,27 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
     return id;
   };
 
+  // A clinic the web lists under a new Muntra id keeps its id and history (plan
+  // 6.5): its Muntra id and the procedures read for it end and the new id is
+  // added, before anything is looked up by Muntra id.
+  if (writes.clinicMoves.length > 0) {
+    const stored = lookup(await clinicIds());
+    const rows = writes.clinicMoves.map((m) => ({ clinic_id: stored(m.from), epr_id: m.to }));
+    for (const table of ["core.clinic_external_id", "core.treatment_epr_procedure"]) {
+      await client.query(
+        `UPDATE ${table} SET ${END_CURRENT}
+         WHERE source_system_id = $1 AND upper_inf(valid_during)
+           AND clinic_id IN (SELECT clinic_id FROM jsonb_to_recordset($2::jsonb) AS x(clinic_id int))`,
+        [eprSourceId, json(rows)],
+      );
+    }
+    await client.query(
+      `INSERT INTO core.clinic_external_id (clinic_id, source_system_id, external_id)
+       SELECT clinic_id, $1, epr_id FROM jsonb_to_recordset($2::jsonb) AS x(clinic_id int, epr_id text)`,
+      [eprSourceId, json(rows)],
+    );
+  }
+
   // Slugs that change are ended before any slug is added, so one that moves to
   // another clinic, such as the same clinic under a new Muntra id, is free when
   // it is added again (clinic_external_id_value_no_overlap). Only stored

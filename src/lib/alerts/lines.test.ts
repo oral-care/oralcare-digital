@@ -106,4 +106,17 @@ describe("the measurement alerts with an error code", () => {
       /^Every clinic already in the app was measured, and/,
     );
   });
+
+  it("names the day of a measurement from another day than the e-mail's", () => {
+    const failedAt = alert("measurement_failed", { retryAt: "2026-12-16T16:10:00Z", error: "error" });
+    expect(alertLine(failedAt, "Europe/Stockholm", "2026-12-16").headline).toBe(
+      "The 16:00 measurement failed",
+    );
+    expect(alertLine(failedAt, "Europe/Stockholm", "2026-12-17").headline).toBe(
+      "The 16:00 measurement on Wed 16 Dec failed",
+    );
+    expect(
+      alertLine(alert("stopped_early", { reason: "budget" }), "Europe/Stockholm", "2026-12-21").headline,
+    ).toBe("The 16:00 measurement on Wed 16 Dec stopped early");
+  });
 });

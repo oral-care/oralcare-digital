@@ -104,6 +104,7 @@ export async function runGuard(input: {
             ? { ...a, payload: { name: names.get(String(a.payload.userId)) ?? "" } }
             : a,
           STOCKHOLM,
+          day.day,
         ),
       );
 

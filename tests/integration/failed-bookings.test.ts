@@ -191,6 +191,27 @@ describe("failed bookings", () => {
     ]);
   });
 
+  it("counts an attempt under a clinic's earlier Muntra id for the clinic", async () => {
+    const [, b] = known;
+    const earlier = await owner.query<{ id: number }>(
+      `INSERT INTO core.clinic_external_id (clinic_id, source_system_id, external_id, valid_during)
+       SELECT clinic_id, source_system_id, '8888', tstzrange('2026-01-01', '2026-06-01')
+       FROM core.clinic_external_id WHERE external_id = $1 AND upper_inf(valid_during)
+       RETURNING id`,
+      [b!.epr],
+    );
+    try {
+      await logEvents([
+        { at: "2026-12-15T08:12:00Z", type: "booking.create", clinic: "8888" },
+        { at: "2026-12-15T08:40:00Z", type: "booking.create", clinic: b!.epr },
+      ]);
+      expect(await check("2026-12-15T09:20:00Z")).toBe(1);
+      expect((await saved()).map((r) => [r.payload.clinic, r.payload.count])).toEqual([[b!.name, 2]]);
+    } finally {
+      await owner.query("DELETE FROM core.clinic_external_id WHERE id = $1", [earlier.rows[0]!.id]);
+    }
+  });
+
   it("does nothing without the booking log, and saves nothing when it can't be read", async () => {
     const [a] = known;
     await logEvents([{ at: "2026-12-15T08:12:00Z", type: "booking.create", clinic: a!.epr }]);

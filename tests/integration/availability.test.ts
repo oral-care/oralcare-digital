@@ -385,9 +385,9 @@ describe("a day of measurements", () => {
     expect(log?.details).toMatchObject({ activationFetched: false });
   });
 
-  it("moves a slug to a new Muntra id: the old clinic's slug ends before the new clinic gets it", async () => {
+  it("follows a clinic to a new Muntra id: the same clinic, with its slug and history", async () => {
     // oralcare.se now lists the clinic's slug with another Muntra id, only in
-    // the clinic list. The old id is gone from the web and measured on in Muntra.
+    // the clinic list. The old id is gone from the web.
     const changed = fixtureRegistry();
     const moved = { ...changed.clinics[0]!, eprId: "9998", slug: "ny-klinik", name: "Ny klinik" };
     changed.clinics = [...changed.clinics, moved];
@@ -400,29 +400,36 @@ describe("a day of measurements", () => {
     expect(await run("2026-11-06T21:10:00Z")).toMatchObject({ status: "succeeded" });
     const runId = runIds["2026-11-06T21:10:00Z"]!;
 
-    const slugs = await rows<{ epr_id: string; current: boolean }>(
-      `SELECT m.external_id AS epr_id, upper_inf(w.valid_during) AS current
-       FROM core.clinic_external_id w
-       JOIN core.source_system ws ON ws.id = w.source_system_id AND ws.key = 'oralcare_se'
-       JOIN core.clinic_external_id m ON m.clinic_id = w.clinic_id AND upper_inf(m.valid_during)
-       JOIN core.source_system ms ON ms.id = m.source_system_id AND ms.key = 'muntra'
-       WHERE w.external_id = 'ny-klinik' ORDER BY m.external_id`,
+    // One clinic: the old Muntra id ends and the new one starts, the slug runs on.
+    const ids = await rows<{ clinic_id: number; external_id: string; current: boolean }>(
+      `SELECT e.clinic_id, e.external_id, upper_inf(e.valid_during) AS current FROM core.clinic_external_id e
+       WHERE e.clinic_id = (SELECT clinic_id FROM core.clinic_external_id WHERE external_id = '9999')
+       ORDER BY e.external_id`,
     );
-    expect(slugs).toEqual([
-      { epr_id: "9998", current: true },
-      { epr_id: "9999", current: false },
+    const clinicId = ids[0]!.clinic_id;
+    expect(ids).toEqual([
+      { clinic_id: clinicId, external_id: "9998", current: true },
+      { clinic_id: clinicId, external_id: "9999", current: false },
+      { clinic_id: clinicId, external_id: "ny-klinik", current: true },
     ]);
-    const events = await rows<{ kind: string; epr_id: string }>(
-      `SELECT x.kind, e.external_id AS epr_id FROM availability.change_event x
-       JOIN core.clinic_external_id e ON e.clinic_id = x.clinic_id AND upper_inf(e.valid_during)
-         AND e.source_system_id = (SELECT id FROM core.source_system WHERE key = 'muntra')
-       WHERE x.to_run_id = $1 AND x.kind IN ('clinic_added', 'clinic_removed') ORDER BY x.kind`,
+    // Its history and this run's measurement belong to the same clinic.
+    expect(await measurement(runId, "9998", CHECKUP, "muntra")).toBeDefined();
+    const [history] = await rows<{ runs: number }>(
+      "SELECT count(DISTINCT job_run_id)::int AS runs FROM availability.measurement WHERE clinic_id = $1",
+      [clinicId],
+    );
+    expect(history?.runs).toBe(2);
+    expect(
+      await rows(
+        "SELECT kind FROM availability.change_event WHERE to_run_id = $1 AND kind IN ('clinic_added', 'clinic_removed')",
+        [runId],
+      ),
+    ).toEqual([]);
+    const [log] = await rows<{ details: Record<string, unknown> }>(
+      "SELECT details FROM core.job_run WHERE id = $1",
       [runId],
     );
-    expect(events).toEqual([
-      { kind: "clinic_added", epr_id: "9998" },
-      { kind: "clinic_removed", epr_id: "9999" },
-    ]);
+    expect(log?.details).toMatchObject({ clinicMoves: 1 });
   });
 });
 
@@ -443,7 +450,8 @@ describe("a save that fails", () => {
     };
   }
 
-  // The registry the day ended with, where one clinic is now listed under a new Muntra id.
+  // The registry the day ended with, where one clinic is now listed under a
+  // new Muntra id and another has a new slug and region.
   const changed = fixtureRegistry();
   changed.clinics = [
     ...changed.clinics,
@@ -454,10 +462,16 @@ describe("a save that fails", () => {
   changed.selectable.delete(WHITENING);
   changed.maxLeadDays = 60;
   const moving = changed.selectable.get(CHECKUP)![1]!.eprId;
-  const renumber = <T extends { eprId: string }>(c: T): T =>
-    c.eprId === moving ? { ...c, eprId: "9997" } : c;
-  changed.clinics = changed.clinics.map(renumber);
-  changed.selectable.set(CHECKUP, changed.selectable.get(CHECKUP)!.map(renumber));
+  const renamed = changed.clinics.find((c) => ![SLOT_CLINIC, moving, "9998"].includes(c.eprId))!;
+  const otherRegion = changed.clinics.find((c) => c.regionInternalKey !== renamed.regionInternalKey)!;
+  const change = <T extends { eprId: string; slug: string; regionInternalKey: string }>(c: T): T =>
+    c.eprId === moving
+      ? { ...c, eprId: "9997" }
+      : c.eprId === renamed.eprId
+        ? { ...c, slug: `${c.slug}-ny`, regionInternalKey: otherRegion.regionInternalKey }
+        : c;
+  changed.clinics = changed.clinics.map(change);
+  changed.selectable.set(CHECKUP, [...changed.selectable.get(CHECKUP)!, renamed].map(change));
   const code = "registry_save:db:23P01:clinic_external_id_value_no_overlap";
 
   it("saves the measurement for the clinics already known when the registry changes can't be saved", async () => {
@@ -483,20 +497,23 @@ describe("a save that fails", () => {
       registry: "not_saved",
       activationFetched: false,
       changes: 0,
-      registryNotSaved: { unmeasuredClinics: 1, leftOut: 1 },
+      clinicMoves: 0,
+      registryNotSaved: { unmeasuredClinics: 1, leftOut: 0 },
     });
 
-    // The clinic that moved is n/a on the web, never Not online. Muntra's answer
-    // for its old id is kept as it is (no slots, nobody activated), and the rest is measured.
-    expect(await measurement(runId, moving, CHECKUP, "oralcare_se")).toMatchObject({
+    // The clinic with a new slug is n/a on the web, never Not online, and
+    // measured in Muntra. The clinic under a new Muntra id is saved under the
+    // id stored for it, with what was measured. The rest is measured.
+    expect(await measurement(runId, renamed.eprId, CHECKUP, "oralcare_se")).toMatchObject({
       status: "could_not_be_measured",
       reason: "registry_not_saved",
     });
-    expect(await measurement(runId, moving, CHECKUP, "muntra")).toMatchObject({ status: "not_offered" });
+    expect(await measurement(runId, renamed.eprId, CHECKUP, "muntra")).toBeDefined();
+    expect(await measurement(runId, moving, CHECKUP, "oralcare_se")).toMatchObject({ status: "measured" });
+    expect(await measurement(runId, moving, CHECKUP, "muntra")).toBeDefined();
     expect(await measurement(runId, SLOT_CLINIC, CHECKUP, "oralcare_se")).toMatchObject({
       status: "measured",
     });
-    expect(await comparison(runId, moving, CHECKUP)).toMatchObject({ web_slots: null });
     const [daily] = await rows<{ count: number }>(
       `SELECT count(*)::int AS count FROM availability.daily_value x ${PAIR}
        WHERE x.day = '2026-11-07' AND e.external_id = $1 AND x.status = 'measured'`,
@@ -515,6 +532,10 @@ describe("a save that fails", () => {
   });
 
   it("saves the registry changes at the next measurement, as changes since the last saved registry", async () => {
+    const [before] = await rows<{ clinic_id: number }>(
+      "SELECT clinic_id FROM core.clinic_external_id WHERE external_id = $1",
+      [moving],
+    );
     expect(await run("2026-11-07T09:10:00Z")).toMatchObject({ status: "succeeded" });
     const runId = runIds["2026-11-07T09:10:00Z"]!;
 
@@ -522,19 +543,35 @@ describe("a save that fails", () => {
       "SELECT details, error_codes FROM core.job_run WHERE id = $1",
       [runId],
     );
-    expect(log).toMatchObject({ error_codes: null, details: { registry: "read" } });
+    expect(log).toMatchObject({ error_codes: null, details: { registry: "read", clinicMoves: 1 } });
+    // The same clinic now has the new Muntra id, and the other its new slug.
+    expect(
+      await rows(
+        "SELECT clinic_id FROM core.clinic_external_id WHERE external_id = '9997' AND upper_inf(valid_during)",
+      ),
+    ).toEqual([{ clinic_id: before!.clinic_id }]);
     expect(await measurement(runId, "9997", CHECKUP, "oralcare_se")).toMatchObject({ status: "measured" });
+    expect(await measurement(runId, renamed.eprId, CHECKUP, "oralcare_se")).toMatchObject({
+      status: "measured",
+    });
+    expect(
+      await rows("SELECT 1 FROM core.clinic_external_id WHERE external_id = $1 AND upper_inf(valid_during)", [
+        `${renamed.slug}-ny`,
+      ]),
+    ).toHaveLength(1);
     const events = await rows<{ kind: string; epr_id: string; from_run_id: string }>(
       `SELECT x.kind, e.external_id AS epr_id, x.from_run_id FROM availability.change_event x
        JOIN core.clinic_external_id e ON e.clinic_id = x.clinic_id AND upper_inf(e.valid_during)
          AND e.source_system_id = (SELECT id FROM core.source_system WHERE key = 'muntra')
-       WHERE x.to_run_id = $1 AND x.kind IN ('clinic_added', 'clinic_removed') ORDER BY x.kind`,
+       WHERE x.to_run_id = $1 AND x.kind LIKE 'clinic_%' ORDER BY x.kind`,
       [runId],
     );
-    const lastSaved = String(runIds["2026-11-06T21:10:00Z"]);
     expect(events).toEqual([
-      { kind: "clinic_added", epr_id: "9997", from_run_id: lastSaved },
-      { kind: "clinic_removed", epr_id: moving, from_run_id: lastSaved },
+      {
+        kind: "clinic_region_changed",
+        epr_id: renamed.eprId,
+        from_run_id: String(runIds["2026-11-06T21:10:00Z"]),
+      },
     ]);
   });
 

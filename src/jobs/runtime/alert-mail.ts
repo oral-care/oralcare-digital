@@ -10,16 +10,21 @@ import type { Fetcher } from "./http";
 import { sendToAdmins, type SendResult } from "./mailer";
 
 // The alert outbox (plan 8.1). Alerts are saved as pending in the run's
-// transaction; afterwards one e-mail goes out with every pending or failed
-// alert, at most 3 a day. Later alerts wait for the daily summary. A failed
-// send is retried by the next measurement and by the guard.
+// transaction; afterwards one e-mail goes out with the day's pending or failed
+// alerts, at most 3 a day. Later alerts, and alerts from an earlier day that
+// never went out, wait for the daily summary. A failed send is retried by the
+// next measurement and by the guard.
 
 export const ALERT_EMAILS_PER_DAY = 3;
 
 export type OutboxAlert = StoredAlert & { measuredAt: Date | null; dedupeKey: string };
 
-/** Alerts that have not gone out, oldest first. */
-export async function unsentAlerts(client: Client, types: readonly AlertType[]): Promise<OutboxAlert[]> {
+/** Alerts that have not gone out, oldest first, only those saved from `since` on when it is given. */
+export async function unsentAlerts(
+  client: Client,
+  types: readonly AlertType[],
+  since: Date | null = null,
+): Promise<OutboxAlert[]> {
   const rows = await client.query<{
     id: string;
     dedupe_key: string;
@@ -32,8 +37,9 @@ export async function unsentAlerts(client: Client, types: readonly AlertType[]):
     `SELECT a.id, a.dedupe_key, a.type, a.payload, a.created_at, r.schedule_point, r.started_at
      FROM core.alert a LEFT JOIN core.job_run r ON r.id = a.job_run_id
      WHERE a.status IN ('pending', 'failed') AND a.type = ANY($1::text[])
+       AND ($2::timestamptz IS NULL OR a.created_at >= $2)
      ORDER BY a.id`,
-    [types],
+    [types, since],
   );
   return rows.rows.map((r) => ({
     id: Number(r.id),
@@ -77,13 +83,16 @@ export async function sendPendingAlerts(
   input: { apiKey: string | undefined; now: Date; timeZone?: string; fetcher?: Fetcher },
 ): Promise<OutboxResult> {
   const timeZone = input.timeZone ?? STOCKHOLM;
-  const alerts = await unsentAlerts(client, MEASUREMENT_ALERTS);
+  const midnight = zonedHour(input.now, 0, timeZone);
+  // Only the day's alerts: one from an earlier day goes in the daily summary,
+  // so a morning e-mail never shows yesterday's alerts as today's.
+  const alerts = await unsentAlerts(client, MEASUREMENT_ALERTS, midnight);
   if (alerts.length === 0) return { status: "none" };
 
   // One alert e-mail is all alerts sent at the same moment.
   const sentToday = await client.query<{ emails: number }>(
     `SELECT count(DISTINCT sent_at)::int AS emails FROM core.alert WHERE sent_with = 'alert' AND sent_at >= $1`,
-    [zonedHour(input.now, 0, timeZone)],
+    [midnight],
   );
   if ((sentToday.rows[0]?.emails ?? 0) >= ALERT_EMAILS_PER_DAY) {
     return { status: "capped", waiting: alerts.length };

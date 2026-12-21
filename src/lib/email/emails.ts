@@ -66,11 +66,12 @@ export function alertEmail(input: {
   timeZone?: string;
 }): Email {
   const timeZone = input.timeZone ?? STOCKHOLM;
-  const lines = [...input.alerts].sort(byOrder).map((alert) => alertLine(alert, timeZone));
+  const day = zonedDay(input.now, timeZone);
+  const lines = [...input.alerts].sort(byOrder).map((alert) => alertLine(alert, timeZone, day));
   const [first] = lines;
   if (!first) throw new Error("An alert e-mail needs at least one alert");
   const time = clock(input.measuredAt, timeZone);
-  const today = zonedDay(input.measuredAt, timeZone) === zonedDay(input.now, timeZone);
+  const today = zonedDay(input.measuredAt, timeZone) === day;
   return render({
     subject:
       lines.length === 1
