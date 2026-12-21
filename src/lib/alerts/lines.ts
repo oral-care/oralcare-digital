@@ -13,29 +13,47 @@ const text = (value: unknown) => (typeof value === "string" || typeof value === 
 const instant = (value: unknown) =>
   typeof value === "string" || value instanceof Date ? new Date(value) : null;
 
-export function alertLine(alert: StoredAlert, timeZone: string = STOCKHOLM): AlertLine {
+/**
+ * `day` is the day the e-mail is about (YYYY-MM-DD in the time zone). A
+ * measurement on another day is named with its day, so an old alert never
+ * reads as one from that day.
+ */
+export function alertLine(alert: StoredAlert, timeZone: string = STOCKHOLM, day?: string): AlertLine {
   const p = alert.payload;
   const key = (part: string) => `alerts.${alert.type}.${part}`;
   const time = (value: unknown) => {
     const at = instant(value);
     return at ? clock(at, timeZone) : "";
   };
-  const pointTime = time(p.point ?? alert.point);
+  const pointAt = instant(p.point ?? alert.point);
+  const pointTime = pointAt ? clock(pointAt, timeZone) : "";
+  const pointHeadline = () =>
+    pointAt && day !== undefined && zonedDay(pointAt, timeZone) !== day
+      ? t(key("headlineOtherDay"), { time: pointTime, day: shortDay(pointAt, timeZone) })
+      : t(key("headline"), { time: pointTime });
 
   switch (alert.type) {
     case "measurement_failed":
       return {
-        headline: t(key("headline"), { time: pointTime }),
+        headline: pointHeadline(),
         fact: t(key("fact"), { retryTime: time(p.retryAt), error: text(p.error) }),
+      };
+    case "registry_not_saved":
+      return {
+        headline: pointHeadline(),
+        fact: t(key("fact"), {
+          clinics: typeof p.clinics === "number" ? p.clinics : 0,
+          error: text(p.error),
+        }),
       };
     case "schema_version":
       return {
-        headline: t(key("headline"), { time: pointTime }),
+        headline: pointHeadline(),
         fact: t(key("fact"), { database: text(p.database), code: text(p.code) }),
       };
     case "stopped_early":
       return {
-        headline: t(key("headline"), { time: pointTime }),
+        headline: pointHeadline(),
         fact: t(key(p.reason === "failures" ? "factFailures" : "factBudget")),
       };
     case "collector_error":

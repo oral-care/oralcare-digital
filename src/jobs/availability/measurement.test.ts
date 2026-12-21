@@ -39,6 +39,7 @@ function context(overrides: Partial<Context> = {}): Context {
     procedures: new Map(),
     shortestLeadMinutes: null,
     previousRun: null,
+    registryRun: null,
     previousPairs: new Map(),
     thresholds: new Map([
       [null, { id: 1, goodMinSlots: 11, shortMaxDays: 3 }],
@@ -290,6 +291,7 @@ describe("diffRegistry", () => {
     });
     const ctx = context({
       previousRun: { id: 7, maxLeadDays: 90 },
+      registryRun: { id: 7, maxLeadDays: 90 },
       clinics: new Map([
         ["a", stored("a")],
         ["b", stored("b")],
@@ -331,6 +333,7 @@ describe("diffRegistry", () => {
     const ctx = (fetched: Date | null) =>
       context({
         previousRun: { id: 7, maxLeadDays: 90 },
+        registryRun: { id: 7, maxLeadDays: 90 },
         activationFetchedAt: fetched,
         offerings: new Map([[pairKey("a", AKUT), { webSelectable: false, eprActivated: true }]]),
       });

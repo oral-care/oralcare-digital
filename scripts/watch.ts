@@ -7,7 +7,7 @@ import { measuredMarkets } from "../src/lib/markets";
 // backup's read-only role. It fails, and GitHub e-mails about it, when the
 // data is as old as the app's banner would say (plan 8.3) or the guard hasn't
 // run for a day. That channel goes through neither Vercel nor Resend. It
-// prints counts and times only.
+// prints counts, times and error codes only.
 
 const GUARD_MAX_AGE_HOURS = 26;
 const HOUR_MS = 60 * 60_000;
@@ -30,7 +30,18 @@ async function main(): Promise<number> {
       );
       const points = runs.rows.map((r) => r.schedule_point);
       if (isStale(now, points, market.timeZone)) {
-        problems.push(`${market.code}: no successful measurement at the two latest schedule points.`);
+        // The latest failed run's codes say what stopped it, so the e-mail from GitHub does too.
+        const failed = await client.query<{ error_codes: string[] | null }>(
+          `SELECT r.error_codes FROM core.job_run r JOIN core.country c ON c.id = r.country_id
+           WHERE r.job = 'availability' AND r.status = 'failed' AND c.code = $1
+           ORDER BY r.started_at DESC LIMIT 1`,
+          [market.code],
+        );
+        const codes = failed.rows[0]?.error_codes ?? [];
+        problems.push(
+          `${market.code}: no successful measurement at the two latest schedule points.` +
+            (codes.length > 0 ? ` The latest failed run stopped on ${codes.join(", ")}.` : ""),
+        );
       }
     }
 

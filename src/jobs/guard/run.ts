@@ -11,6 +11,7 @@ import type { JobOutcome } from "../availability/run";
 import { markAlerts, saveAlerts, sendPendingAlerts, unsentAlerts } from "../runtime/alert-mail";
 import { withClient } from "../runtime/db";
 import { codeVersion, type JobEnv } from "../runtime/env";
+import { errorCode } from "../runtime/error-code";
 import type { Fetcher } from "../runtime/http";
 import { acquireLock, finishRun, skipIfSchemaMismatch } from "../runtime/lock";
 import { sendToAdmins } from "../runtime/mailer";
@@ -103,6 +104,7 @@ export async function runGuard(input: {
             ? { ...a, payload: { name: names.get(String(a.payload.userId)) ?? "" } }
             : a,
           STOCKHOLM,
+          day.day,
         ),
       );
 
@@ -157,8 +159,9 @@ export async function runGuard(input: {
       });
       return { status: finished && summary.status !== "failed" ? "succeeded" : "failed", runId: lock.runId };
     } catch (error) {
-      console.error(`guard run ${lock.runId} failed`, error);
-      const code = error instanceof Error ? `error:${error.name}` : "error";
+      // Only the code, never the error's message or detail (plan 12).
+      const code = errorCode(error);
+      console.error(`guard run ${lock.runId} failed ${code}`);
       await finishRun(client, lock.runId, { status: "failed", ...meter(), errorCodes: [code] });
       return { status: "failed", runId: lock.runId };
     }

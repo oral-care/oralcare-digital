@@ -2,6 +2,7 @@ import type { Client } from "pg";
 import { z } from "zod";
 
 import type { AlertDraft } from "@/lib/alerts/types";
+import { aliasRows, EPR_ALIASES_SQL, eprAliases } from "@/lib/bookings/aliases";
 import type { FailureKind } from "@/lib/bookings/figures";
 import { zonedDay } from "@/lib/time";
 
@@ -101,7 +102,7 @@ export type FailedCheck = {
 /** Reads the new failed attempts and saves their alerts as pending. Returns how many were saved. */
 export async function checkFailedBookings(input: FailedCheck): Promise<number> {
   if (!input.bookingLogUrl) return 0;
-  const { since, clinics } = await withClient(input.collectorUrl, async (client) => {
+  const { since, clinics, aliases } = await withClient(input.collectorUrl, async (client) => {
     const last = await client.query<{ last: string | null }>(
       "SELECT max(payload->>'last') AS last FROM core.alert WHERE type = $1 AND country_id = $2",
       [FAILED_ALERT, input.countryId],
@@ -121,16 +122,19 @@ export async function checkFailedBookings(input: FailedCheck): Promise<number> {
        WHERE k.code = $1`,
       [input.market],
     );
+    const earlier = await client.query<{ old: string; current: string }>(EPR_ALIASES_SQL, [input.market]);
     return {
       since: last.rows[0]?.last ?? null,
       clinics: new Map(known.rows.map((r) => [r.epr, r.name])),
+      aliases: eprAliases(earlier.rows),
     };
   });
   const earliest = new Date(input.now.getTime() - LOOKBACK_MS);
   const attempts = await withClient(input.bookingLogUrl, (client) =>
     readFailedAttempts(client, input.market, since, earliest),
   );
-  const alerts = failedBookingAlerts(attempts, clinics);
+  // An attempt under a clinic's earlier Muntra id is the clinic's (plan 6.5).
+  const alerts = failedBookingAlerts(aliasRows(attempts, aliases), clinics);
   if (alerts.length === 0) return 0;
   await withClient(input.collectorUrl, (client) =>
     saveAlerts(

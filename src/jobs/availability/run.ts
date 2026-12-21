@@ -7,24 +7,29 @@ import { checkFailedBookings } from "../bookings/failed";
 import { saveAlerts, sendPendingAlerts } from "../runtime/alert-mail";
 import { withClient } from "../runtime/db";
 import { codeVersion, type JobEnv } from "../runtime/env";
+import { errorCode, JobError } from "../runtime/error-code";
 import { realClock, RunGuard, SourceClient, type Clock, type Fetcher } from "../runtime/http";
 import { acquireLock, finishRun, skipIfSchemaMismatch } from "../runtime/lock";
 import { startMeter } from "../runtime/measure";
 import { availabilityDecision } from "../runtime/schedule";
 import { collect, failure, type Sources } from "./collect";
-import { loadContext, type Context } from "./context";
-import { dailyRows, evaluate, type FormatProblem } from "./evaluate";
+import { loadContext, REGISTRY_NOT_SAVED, type Context } from "./context";
+import { followMoves, movedClinics } from "./moved";
+import { dailyRows, evaluate, type Evaluation, type FormatProblem, type PairResult } from "./evaluate";
 import { planPairs, removedTreatments, webClinics, type Pair } from "./pairs";
-import { persist } from "./persist";
-import { diffRegistry } from "./registry";
+import { persist, RegistrySaveError } from "./persist";
+import { diffRegistry, type RegistryWrites } from "./registry";
 import { Muntra } from "./sources/epr/muntra";
 import type { Registry } from "./sources/types";
 import { OralcareSe } from "./sources/web/oralcare-se";
+import { NO_REGISTRY_WRITES, withoutRegistry } from "./without-registry";
 
 // One measurement for one market (plan 6.1): lock, registry, both sources,
 // comparison, and everything saved in one transaction with the run marked as
-// succeeded. Meanwhile the booking log's new failed bookings are read (plan
-// 6.7). Alerts are saved as pending and sent afterwards (plan 8.1).
+// succeeded. If the registry changes can't be saved, the measurement is saved
+// without them. Meanwhile the booking log's new failed bookings are read (plan
+// 6.7). Alerts are saved as pending and sent afterwards (plan 8.1). Failures
+// are saved, logged and alerted as codes only (plan 12).
 
 export const AVAILABILITY_JOB = "availability";
 
@@ -86,7 +91,7 @@ async function sendAlerts(input: RunInput): Promise<void> {
     );
   } catch (error) {
     // The measurement is saved; the alerts stay pending for the next run and the guard.
-    console.error("availability: sending alerts failed", error);
+    console.error(`availability ${input.market} sending alerts failed ${errorCode(error)}`);
   }
 }
 
@@ -146,18 +151,17 @@ async function measureAndLog(input: RunInput): Promise<JobOutcome> {
     });
     return { status: ok ? "succeeded" : "failed", runId };
   } catch (error) {
-    const { reason } = failure(error);
-    const code = reason === "error" && error instanceof Error ? `error:${error.name}` : reason;
-    console.error(`availability ${market.code} run ${runId} failed`, error);
+    const codes = failureCodes(error);
+    console.error(`availability ${market.code} run ${runId} failed ${codes.join(" ")}`);
     await withClient(url, async (client) => {
-      await finishRun(client, runId, { status: "failed", ...meter(), errorCodes: [code] });
+      await finishRun(client, runId, { status: "failed", ...meter(), errorCodes: codes });
       // A retry that fails leaves the point without a measurement (plan 8.1).
       if (decision.kind === "retry") {
         await saveAlerts(client, countryId, runId, market.code, day, [
           {
             type: "measurement_failed",
             subject: decision.point.toISOString(),
-            payload: { point: decision.point, retryAt: input.now, error: code },
+            payload: { point: decision.point, retryAt: input.now, error: codes.join(", ") },
           },
         ]);
       }
@@ -166,6 +170,13 @@ async function measureAndLog(input: RunInput): Promise<JobOutcome> {
   } finally {
     await failedBookings;
   }
+}
+
+/** What a failed run is saved and alerted with: a source's reason, or the code of what failed. */
+function failureCodes(error: unknown): string[] {
+  if (error instanceof AggregateError) return error.errors.flatMap(failureCodes);
+  const { reason } = failure(error);
+  return [reason === "error" ? errorCode(error) : reason];
 }
 
 /** Never throws: a booking log that can't be read leaves the measurement as it is (plan 6.7). */
@@ -204,7 +215,7 @@ async function measure(run: {
   const measuredAt = new Date(startedAt);
   const timeZone = market.timeZone;
 
-  const ctx = await withClient(url, (client) =>
+  const stored = await withClient(url, (client) =>
     loadContext(client, {
       countryCode: market.code,
       point,
@@ -217,8 +228,8 @@ async function measure(run: {
   const guard = new RunGuard(startedAt + DEADLINE_MS, clock);
   const client = (limits: typeof WEB_LIMITS, used: number) =>
     new SourceClient({ ...limits, budget: Math.max(0, limits.dailyBudget - used) }, guard, run.deps?.fetcher);
-  const webClient = client(WEB_LIMITS, ctx.requestsToday.web);
-  const eprClient = client(EPR_LIMITS, ctx.requestsToday.epr);
+  const webClient = client(WEB_LIMITS, stored.requestsToday.web);
+  const eprClient = client(EPR_LIMITS, stored.requestsToday.epr);
   const sources = run.deps?.sources ?? { web: new OralcareSe(webClient), epr: new Muntra(eprClient) };
 
   // Step 2: the registry. If a page fails, the stored registry is measured and nothing in it changes.
@@ -232,12 +243,15 @@ async function measure(run: {
     registryError = reason;
     if (format) registryProblems.push(format);
   }
+  // A clinic the web lists under a new Muntra id is measured as the same clinic (plan 6.5).
+  const moves = movedClinics(stored, registry);
+  const ctx = followMoves(stored, moves);
 
   const maxLeadDays = registry?.maxLeadDays ?? ctx.previousRun?.maxLeadDays ?? WINDOW_DAYS;
   const leadMinutes = estimateLeadMinutes(ctx.shortestLeadMinutes);
   const window = measurementWindow(measuredAt, leadMinutes, maxLeadDays);
   const pairs = planPairs(ctx, registry);
-  if (pairs.length === 0) throw new Error(`No clinics to measure (registry: ${registryError ?? "empty"})`);
+  if (pairs.length === 0) throw new JobError(`no_pairs:${registryError ?? "empty"}`);
 
   // The whole list at 08 (or when it is old); otherwise only clinics with a
   // pair the stored list doesn't cover, so Activated is never guessed (plan 6.1).
@@ -256,31 +270,34 @@ async function measure(run: {
   });
 
   const previousMaxLead = ctx.previousRun?.maxLeadDays ?? null;
-  const evaluation = evaluate({
-    ctx,
-    pairs: collected.pairs,
-    results: collected.results,
-    activation: collected.activation,
-    window,
-    measuredAt,
-    timeZone,
-    stopped: collected.stopped,
-    withdrawn: collected.withdrawn.map((webKey) => ({
-      webKey,
-      name: ctx.treatments.get(webKey)?.name ?? webKey,
-    })),
-    otherFormatProblems: [...registryProblems, ...collected.formatProblems],
-    maxLeadChange:
-      registry && previousMaxLead !== null && previousMaxLead !== registry.maxLeadDays
-        ? { before: previousMaxLead, after: registry.maxLeadDays }
-        : null,
-  });
+  const assess = (context: Context, measured: Pair[], results: Map<string, PairResult>) =>
+    evaluate({
+      ctx: context,
+      pairs: measured,
+      results,
+      activation: collected.activation,
+      window,
+      measuredAt,
+      timeZone,
+      stopped: collected.stopped,
+      withdrawn: collected.withdrawn.map((webKey) => ({
+        webKey,
+        name: context.treatments.get(webKey)?.name ?? webKey,
+      })),
+      otherFormatProblems: [...registryProblems, ...collected.formatProblems],
+      maxLeadChange:
+        registry && previousMaxLead !== null && previousMaxLead !== registry.maxLeadDays
+          ? { before: previousMaxLead, after: registry.maxLeadDays }
+          : null,
+    });
+  const evaluation = assess(ctx, collected.pairs, collected.results);
   const writes = diffRegistry({
     ctx,
     registry,
     activation: collected.activation,
     procedureIds: new Map(collected.pairs.map((p) => [p.key, new Set(p.procedureIds)])),
     eprSlots: evaluation.eprSlots14,
+    moves,
   });
 
   const pointHour = zonedParts(point, timeZone).hour;
@@ -290,48 +307,93 @@ async function measure(run: {
     ...webClient.errorCodes,
     ...eprClient.errorCodes,
     ...(registryError ? [`registry:${registryError}`] : []),
-  ].sort();
+  ];
+  const activationFetched = fullActivation && collected.activationComplete;
 
-  return withClient(url, (db) =>
-    persist(db, {
-      ctx,
-      runId: run.runId,
-      marketCode: market.code,
-      day: run.day,
-      windowStart: window.from,
-      writes,
-      evaluation,
-      daily: writeDaily
-        ? {
-            rows: dailyRows(ctx, evaluation.measurements),
-            isLate: run.isRetry || pointHour !== DAILY_POINT_HOUR,
-          }
-        : null,
-      codeVersion: codeVersion(),
-      finish: {
-        ...run.meter(),
-        requestCount: webClient.requests + eprClient.requests,
-        errorCodes: errorCodes.length > 0 ? errorCodes : undefined,
-        // Counts and codes only, never source data (plan 12).
-        details: {
-          requests: { web: webClient.requests, epr: eprClient.requests },
-          maxLeadDays,
-          leadMinutes,
-          windowEnd: window.to,
-          registry: registry ? "read" : registryError,
-          activationFetched: fullActivation && collected.activationComplete,
-          pairs: collected.pairs.length,
-          remeasured: collected.remeasured,
-          coverage: evaluation.coverage,
-          incident: evaluation.incident !== null,
-          stopped: collected.stopped,
-          changes: writes.events.length,
-          alerts: evaluation.alerts.length,
-          dailyValue: writeDaily,
+  const save = (
+    saved: { pairs: number; evaluation: Evaluation; writes: RegistryWrites },
+    extra: { codes: string[]; details: Record<string, unknown> },
+  ) => {
+    const codes = [...errorCodes, ...extra.codes].sort();
+    return withClient(url, (db) =>
+      persist(db, {
+        ctx,
+        runId: run.runId,
+        marketCode: market.code,
+        day: run.day,
+        windowStart: window.from,
+        writes: saved.writes,
+        evaluation: saved.evaluation,
+        daily: writeDaily
+          ? {
+              rows: dailyRows(ctx, saved.evaluation.measurements),
+              isLate: run.isRetry || pointHour !== DAILY_POINT_HOUR,
+            }
+          : null,
+        codeVersion: codeVersion(),
+        finish: {
+          ...run.meter(),
+          requestCount: webClient.requests + eprClient.requests,
+          errorCodes: codes.length > 0 ? codes : undefined,
+          // Counts and codes only, never source data (plan 12).
+          details: {
+            requests: { web: webClient.requests, epr: eprClient.requests },
+            maxLeadDays,
+            leadMinutes,
+            windowEnd: window.to,
+            registry: registry ? "read" : registryError,
+            activationFetched,
+            pairs: saved.pairs,
+            remeasured: collected.remeasured,
+            coverage: saved.evaluation.coverage,
+            incident: saved.evaluation.incident !== null,
+            stopped: collected.stopped,
+            changes: saved.writes.events.length,
+            clinicMoves: saved.writes.clinicMoves.length,
+            alerts: saved.evaluation.alerts.length,
+            dailyValue: writeDaily,
+            ...extra.details,
+          },
         },
-      },
-    }),
-  );
+      }),
+    );
+  };
+
+  try {
+    return await save({ pairs: collected.pairs.length, evaluation, writes }, { codes: [], details: {} });
+  } catch (error) {
+    if (!(error instanceof RegistrySaveError)) throw error;
+    // One change on oralcare.se must never cost the whole measurement (plan
+    // 6.1): it is saved for the clinics and treatments already in the app, and
+    // the next measurement tries the registry changes again.
+    console.error(
+      `availability ${market.code} run ${run.runId} ${error.code}, saved without registry changes`,
+    );
+    const kept = withoutRegistry({ ctx: stored, pairs: collected.pairs, results: collected.results, writes });
+    // Pairs are back under the Muntra ids stored for their clinics, so they are assessed as stored.
+    const reduced = assess(stored, kept.pairs, kept.results);
+    reduced.alerts.push({
+      type: "registry_not_saved",
+      subject: "-",
+      payload: { point, clinics: kept.unmeasuredClinics, error: error.code },
+    });
+    try {
+      return await save(
+        { pairs: kept.pairs.length, evaluation: reduced, writes: NO_REGISTRY_WRITES },
+        {
+          codes: [error.code],
+          details: {
+            registry: REGISTRY_NOT_SAVED,
+            // The list's changes went with the registry, so the next run reads it again when due.
+            activationFetched: false,
+            registryNotSaved: { unmeasuredClinics: kept.unmeasuredClinics, leftOut: kept.leftOut },
+          },
+        },
+      );
+    } catch (second) {
+      throw new AggregateError([error, second], "save_failed");
+    }
+  }
 }
 
 function activationDue(ctx: Context, point: Date, measuredAt: Date, timeZone: string): boolean {

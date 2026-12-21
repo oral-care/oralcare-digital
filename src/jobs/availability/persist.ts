@@ -1,6 +1,7 @@
 import type { Client } from "pg";
 
 import { saveAlerts } from "../runtime/alert-mail";
+import { errorCode, JobError } from "../runtime/error-code";
 import type { RunFinish } from "../runtime/lock";
 import type { Context } from "./context";
 import type { DailyRow, Evaluation, Source } from "./evaluate";
@@ -9,7 +10,17 @@ import type { RegistryWrites } from "./registry";
 // Step 8 of a measurement (plan 6.1): everything in one transaction, which
 // starts by checking that the lock is still the run's own. If it isn't, nothing
 // is written. Rows go in as JSON sets, so a measurement is a handful of
-// statements whatever the number of pairs.
+// statements whatever the number of pairs. When the registry changes can't be
+// written, the transaction is rolled back with a RegistrySaveError, and the run
+// saves the measurement again without them.
+
+/** The registry changes could not be written. Nothing was saved. */
+export class RegistrySaveError extends JobError {
+  constructor(error: unknown) {
+    super(`registry_save:${errorCode(error)}`);
+    this.name = "RegistrySaveError";
+  }
+}
 
 export type PersistInput = {
   ctx: Context;
@@ -37,7 +48,9 @@ export async function persist(client: Client, input: PersistInput): Promise<bool
       return false;
     }
 
-    const ids = await writeRegistry(client, input);
+    const ids = await writeRegistry(client, input).catch((error: unknown) => {
+      throw new RegistrySaveError(error);
+    });
     await writeMeasurements(client, input, ids);
     await saveAlerts(
       client,
@@ -100,7 +113,7 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
   );
   const regionId = (key: string) => {
     const id = regionIds.get(key);
-    if (id === undefined) throw new Error(`Region ${key} is missing`);
+    if (id === undefined) throw new JobError("region_missing");
     return id;
   };
 
@@ -117,9 +130,30 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
     );
   const lookup = (ids: Map<string, number>) => (eprId: string) => {
     const id = ids.get(eprId);
-    if (id === undefined) throw new Error(`Clinic ${eprId} is missing`);
+    if (id === undefined) throw new JobError("clinic_missing");
     return id;
   };
+
+  // A clinic the web lists under a new Muntra id keeps its id and history (plan
+  // 6.5): its Muntra id and the procedures read for it end and the new id is
+  // added, before anything is looked up by Muntra id.
+  if (writes.clinicMoves.length > 0) {
+    const stored = lookup(await clinicIds());
+    const rows = writes.clinicMoves.map((m) => ({ clinic_id: stored(m.from), epr_id: m.to }));
+    for (const table of ["core.clinic_external_id", "core.treatment_epr_procedure"]) {
+      await client.query(
+        `UPDATE ${table} SET ${END_CURRENT}
+         WHERE source_system_id = $1 AND upper_inf(valid_during)
+           AND clinic_id IN (SELECT clinic_id FROM jsonb_to_recordset($2::jsonb) AS x(clinic_id int))`,
+        [eprSourceId, json(rows)],
+      );
+    }
+    await client.query(
+      `INSERT INTO core.clinic_external_id (clinic_id, source_system_id, external_id)
+       SELECT clinic_id, $1, epr_id FROM jsonb_to_recordset($2::jsonb) AS x(clinic_id int, epr_id text)`,
+      [eprSourceId, json(rows)],
+    );
+  }
 
   // Slugs that change are ended before any slug is added, so one that moves to
   // another clinic, such as the same clinic under a new Muntra id, is free when
@@ -218,7 +252,7 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
   );
   const treatment = (webKey: string) => {
     const id = treatmentIds.get(webKey);
-    if (id === undefined) throw new Error(`Treatment ${webKey} is missing`);
+    if (id === undefined) throw new JobError("treatment_missing");
     return id;
   };
 
@@ -289,7 +323,7 @@ async function writeRegistry(client: Client, input: PersistInput): Promise<Ids> 
          AS x(kind text, clinic_id int, treatment_id int, before jsonb, after jsonb, epr_slots int)`,
       [
         countryId,
-        ctx.previousRun?.id ?? null,
+        ctx.registryRun?.id ?? null,
         runId,
         json(
           writes.events.map((e) => ({

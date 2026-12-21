@@ -4,6 +4,13 @@ import { waitUntil } from "@vercel/functions";
 import { cache } from "react";
 
 import { canOpenMarket, canOpenView } from "@/lib/auth/permissions";
+import {
+  aliasRows,
+  EPR_ALIASES_SQL,
+  eprAliases,
+  withEarlierEprs,
+  type EprAliases,
+} from "@/lib/bookings/aliases";
 import { gaSchema, type GaBookings } from "@/lib/bookings/ga";
 import { getViewer } from "@/lib/auth/session";
 import { appPool } from "@/lib/db/app";
@@ -43,6 +50,8 @@ export type Registry = {
   today: string;
   clinics: BookingClinic[];
   regions: { name: string; clinics: number }[];
+  /** Earlier Muntra ids of the clinics, whose rows count for them (plan 6.5). */
+  aliases: EprAliases;
 };
 
 const byName = (a: string, b: string) => a.localeCompare(b, "sv");
@@ -52,22 +61,25 @@ export const registry = cache(async (market: MarketCode, view: ViewKey): Promise
   if (!viewer || !canOpenMarket(viewer, market) || !canOpenView(viewer, view)) return null;
   const info = marketByCode(market);
   const pool = appPool();
-  const result = await pool.query<{ id: number; name: string; region: string | null; epr: string | null }>(
-    `SELECT c.id, n.name, r.name AS region, e.external_id AS epr
-     FROM core.country k
-     JOIN core.clinic c ON c.country_id = k.id
-     JOIN core.market_source mw ON mw.country_id = k.id
-     JOIN core.source_system sw ON sw.id = mw.source_system_id AND sw.role = 'web'
-     JOIN core.clinic_external_id w ON w.clinic_id = c.id AND w.source_system_id = sw.id AND upper_inf(w.valid_during)
-     JOIN core.clinic_name n ON n.clinic_id = c.id AND upper_inf(n.valid_during)
-     LEFT JOIN core.market_source me ON me.country_id = k.id
-       AND me.source_system_id IN (SELECT id FROM core.source_system WHERE role = 'epr')
-     LEFT JOIN core.clinic_external_id e ON e.clinic_id = c.id AND e.source_system_id = me.source_system_id AND upper_inf(e.valid_during)
-     LEFT JOIN core.clinic_region cr ON cr.clinic_id = c.id AND upper_inf(cr.valid_during)
-     LEFT JOIN core.region r ON r.id = cr.region_id
-     WHERE k.code = $1`,
-    [market],
-  );
+  const [result, earlier] = await Promise.all([
+    pool.query<{ id: number; name: string; region: string | null; epr: string | null }>(
+      `SELECT c.id, n.name, r.name AS region, e.external_id AS epr
+       FROM core.country k
+       JOIN core.clinic c ON c.country_id = k.id
+       JOIN core.market_source mw ON mw.country_id = k.id
+       JOIN core.source_system sw ON sw.id = mw.source_system_id AND sw.role = 'web'
+       JOIN core.clinic_external_id w ON w.clinic_id = c.id AND w.source_system_id = sw.id AND upper_inf(w.valid_during)
+       JOIN core.clinic_name n ON n.clinic_id = c.id AND upper_inf(n.valid_during)
+       LEFT JOIN core.market_source me ON me.country_id = k.id
+         AND me.source_system_id IN (SELECT id FROM core.source_system WHERE role = 'epr')
+       LEFT JOIN core.clinic_external_id e ON e.clinic_id = c.id AND e.source_system_id = me.source_system_id AND upper_inf(e.valid_during)
+       LEFT JOIN core.clinic_region cr ON cr.clinic_id = c.id AND upper_inf(cr.valid_during)
+       LEFT JOIN core.region r ON r.id = cr.region_id
+       WHERE k.code = $1`,
+      [market],
+    ),
+    pool.query<{ old: string; current: string }>(EPR_ALIASES_SQL, [market]),
+  ]);
   const clinics = result.rows
     .map((c) => ({ id: c.id, name: c.name, region: c.region ?? "", epr: c.epr }))
     .sort((a, b) => byName(a.name, b.name));
@@ -79,6 +91,7 @@ export const registry = cache(async (market: MarketCode, view: ViewKey): Promise
     today: zonedDay(new Date(), info.timeZone),
     clinics,
     regions: [...counts].map(([name, n]) => ({ name, clinics: n })).sort((a, b) => byName(a.name, b.name)),
+    aliases: eprAliases(earlier.rows),
   };
 });
 
@@ -121,14 +134,39 @@ async function load<T>(
   }
 }
 
-export const bookingData = cache((market: MarketCode): Promise<Loaded<BookingSource>> =>
-  load(market, "booking-statistics", "bookings", (query, reg) =>
-    readBookings(query, reg.market, reg.timeZone),
+/** The kept counts with rows under a clinic's earlier Muntra ids counted for it. */
+function aliased<T>(loaded: Loaded<T>, rewrite: (source: T, aliases: EprAliases) => T): Loaded<T> {
+  return loaded.kind === "ok"
+    ? { ...loaded, source: rewrite(loaded.source, loaded.registry.aliases) }
+    : loaded;
+}
+
+export const bookingData = cache(async (market: MarketCode): Promise<Loaded<BookingSource>> =>
+  aliased(
+    await load(market, "booking-statistics", "bookings", (query, reg) =>
+      readBookings(query, reg.market, reg.timeZone),
+    ),
+    (source, aliases) => ({
+      days: aliasRows(source.days, aliases),
+      types: aliasRows(source.types, aliases),
+      hours: aliasRows(source.hours, aliases),
+      failures: aliasRows(source.failures, aliases),
+      visits: aliasRows(source.visits, aliases),
+    }),
   ),
 );
 
-export const npsData = cache((market: MarketCode): Promise<Loaded<NpsSource>> =>
-  load(market, "nps", "nps", (query, reg) => readNps(query, reg.market, reg.timeZone)),
+export const npsData = cache(async (market: MarketCode): Promise<Loaded<NpsSource>> =>
+  aliased(
+    await load(market, "nps", "nps", (query, reg) => readNps(query, reg.market, reg.timeZone)),
+    (source, aliases) => ({
+      ...source,
+      days: aliasRows(source.days, aliases),
+      scores: aliasRows(source.scores, aliases),
+      types: aliasRows(source.types, aliases),
+      hours: aliasRows(source.hours, aliases),
+    }),
+  ),
 );
 
 /**
@@ -138,10 +176,11 @@ export const npsData = cache((market: MarketCode): Promise<Loaded<NpsSource>> =>
  */
 export const commentsData = cache(
   (market: MarketCode, from: string, to: string, clinics: string): Promise<Loaded<Comment[]>> =>
-    load(market, "nps-comments", null, (query, reg) => {
+    load(market, "nps-comments", null, async (query, reg) => {
       const known = new Set(reg.clinics.flatMap((c) => (c.epr ? [c.epr] : [])));
       const chosen = clinics.split(",").filter((c) => known.has(c));
-      return readComments(query, reg.market, reg.timeZone, from, to, chosen);
+      const ids = withEarlierEprs(chosen, reg.aliases);
+      return aliasRows(await readComments(query, reg.market, reg.timeZone, from, to, ids), reg.aliases);
     }),
 );
 

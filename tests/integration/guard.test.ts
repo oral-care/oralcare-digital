@@ -110,6 +110,28 @@ describe("the alert outbox", () => {
     expect(await rows("SELECT count::int FROM core.email_send WHERE type = 'alert'")).toEqual([{ count: 3 }]);
   });
 
+  it("leaves an earlier day's alerts to the daily summary, named with their day", async () => {
+    const now = new Date("2026-11-03T05:14:00Z");
+    await owner.query(
+      `INSERT INTO core.alert (dedupe_key, type, payload, created_at)
+       VALUES ('failed-yesterday', 'measurement_failed', $1, '2026-11-02T20:10:00Z')`,
+      [{ point: "2026-11-02T09:00:00.000Z", retryAt: "2026-11-02T10:20:00.000Z", error: "error" }],
+    );
+    expect(await sendPendingAlerts(collector, { apiKey: env.RESEND_API_KEY, now, fetcher: resend })).toEqual({
+      status: "none",
+    });
+    expect(sent).toHaveLength(0);
+
+    expect(
+      await runGuard({ now: new Date("2026-11-03T09:15:00Z"), env, deps: { mailFetcher: resend } }),
+    ).toMatchObject({ status: "succeeded" });
+    expect(sent.map((s) => s.key)).toEqual(["summary-2026-11-02"]);
+    expect(sent[0]!.emails[0]!.html).toContain("The 10:00 measurement failed");
+    expect(
+      await rows("SELECT status, sent_with FROM core.alert WHERE dedupe_key = 'failed-yesterday'"),
+    ).toEqual([{ status: "sent", sent_with: "summary" }]);
+  });
+
   it("marks alerts failed when Resend refuses, and sends them again later with the same key", async () => {
     const now = new Date("2026-11-04T07:10:00Z");
     await pendingAlert("incident", "incident-x", { percent: 50 });

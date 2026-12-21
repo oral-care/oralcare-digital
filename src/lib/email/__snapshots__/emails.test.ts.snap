@@ -42,14 +42,16 @@ You get this e-mail because an admin invited you to Oral Care Digital.",
 
 exports[`e-mails > 3-alert-every-type reads as before 1`] = `
 {
-  "preheader": "15 new alerts from the 22:04 measurement.",
-  "subject": "The 10:00 measurement failed, and 14 more alerts",
+  "preheader": "16 new alerts from the 22:04 measurement.",
+  "subject": "The 10:00 measurement failed, and 15 more alerts",
   "text": "MEASURED ON FRI 30 OCT AT 22:04
 
-15 new alerts
+16 new alerts
 
 * The 10:00 measurement failed
   The retry at 11:12 also failed. Error: http_503.
+* The 10:00 measurement was saved without the changes on oralcare.se
+  1 clinic could not be measured, and the next measurement tries to save the changes again. Error: registry_save:db:23P01:clinic_external_id_value_no_overlap.
 * The 10:00 measurement was skipped
   The database version (2) doesn't match the code (3).
 * oralcare.se showed no slots for 42% of clinics and treatments

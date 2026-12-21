@@ -13,6 +13,13 @@ const point = at("2026-10-31T07:00:00Z");
 
 const PAYLOADS: Record<AlertType, Record<string, unknown>[]> = {
   measurement_failed: [{ point: "2026-10-31T09:00:00Z", retryAt: "2026-10-31T10:12:00Z", error: "http_503" }],
+  registry_not_saved: [
+    {
+      point: "2026-10-31T09:00:00Z",
+      clinics: 1,
+      error: "registry_save:db:23P01:clinic_external_id_value_no_overlap",
+    },
+  ],
   schema_version: [{ point: "2026-10-31T09:00:00Z", database: 2, code: 3 }],
   incident: [{ percent: 42 }],
   low_coverage: [{ percent: 88, measured: 143, expected: 162 }],

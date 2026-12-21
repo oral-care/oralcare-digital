@@ -1,4 +1,5 @@
 import { pairKey, type Context } from "./context";
+import type { ClinicMove } from "./moved";
 import { defaultProcedureId, webClinics } from "./pairs";
 import type { Registry } from "./sources/types";
 
@@ -30,6 +31,8 @@ export type ChangeEvent = {
 
 export type RegistryWrites = {
   regions: { key: string; name: string }[];
+  /** Clinics the web lists under a new Muntra id: same clinic, new id (plan 6.5). */
+  clinicMoves: ClinicMove[];
   newClinics: { eprId: string; slug: string; name: string; city: string; regionKey: string }[];
   /** A new slug, or null when the clinic is no longer listed on the web. */
   clinicSlugs: { eprId: string; slug: string | null }[];
@@ -64,6 +67,8 @@ export type RegistryInput = {
   procedureIds: Map<string, Set<string>>;
   /** Booking-system slots within 14 days per pair, where they were measured. */
   eprSlots: Map<string, number>;
+  /** Clinics under a new Muntra id, already followed in ctx (moved.ts). */
+  moves?: ClinicMove[];
 };
 
 export function diffRegistry({
@@ -72,9 +77,11 @@ export function diffRegistry({
   activation,
   procedureIds,
   eprSlots,
+  moves = [],
 }: RegistryInput): RegistryWrites {
   const writes: RegistryWrites = {
     regions: [],
+    clinicMoves: moves,
     newClinics: [],
     clinicSlugs: [],
     clinicNames: [],
@@ -85,8 +92,8 @@ export function diffRegistry({
     procedures: [],
     events: [],
   };
-  // Changes are relative to an earlier measurement. The first one only fills the registry.
-  const hasPrevious = ctx.previousRun !== null;
+  // Changes are relative to the last measurement that saved the registry. The first one only fills it.
+  const hasPrevious = ctx.registryRun !== null;
   const event = (e: ChangeEvent) => {
     if (hasPrevious) writes.events.push(e);
   };
@@ -217,7 +224,7 @@ export function diffRegistry({
       });
     }
 
-    const previousMaxLead = ctx.previousRun?.maxLeadDays ?? null;
+    const previousMaxLead = ctx.registryRun?.maxLeadDays ?? null;
     if (previousMaxLead !== null && previousMaxLead !== registry.maxLeadDays) {
       event({
         kind: "max_lead_changed",

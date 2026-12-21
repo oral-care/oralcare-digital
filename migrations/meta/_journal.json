@@ -85,6 +85,13 @@
       "when": 1797182028869,
       "tag": "20261213171348_overview-view",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797834316559,
+      "tag": "20261221062516_join-moved-clinics",
+      "breakpoints": true
     }
   ]
 }

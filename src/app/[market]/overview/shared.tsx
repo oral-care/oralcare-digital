@@ -28,6 +28,7 @@ import {
   type Loaded,
 } from "@/lib/bookings/data/load";
 import type { BookingSource, NpsSource } from "@/lib/bookings/data/source";
+import { withEarlierEprs } from "@/lib/bookings/aliases";
 import { bookingsByClinic, visitsByClinic } from "@/lib/bookings/figures";
 import type { GaBookings } from "@/lib/bookings/ga";
 import { marketByCode, type MarketCode } from "@/lib/markets";
@@ -162,7 +163,18 @@ export async function loadOverview(
           firstSlot: av.statuses.firstSlot,
         }
       : null;
-    const gaClinic = id ? ga?.clinics?.[id] : undefined;
+    // Kept by the Muntra id when they were fetched, so a clinic's earlier ids count too (plan 6.5).
+    const gaParts = (id ? withEarlierEprs([id], reg?.aliases ?? {}) : []).flatMap((x) => {
+      const part = ga?.clinics?.[x];
+      return part ? [part] : [];
+    });
+    const gaClinic =
+      gaParts.length > 0
+        ? {
+            new: gaParts.reduce((n, g) => n + g.new, 0),
+            existing: gaParts.reduce((n, g) => n + g.existing, 0),
+          }
+        : undefined;
     return withSignals({
       clinic: { id: c.id, name: c.name, region: c.region },
       availability,
